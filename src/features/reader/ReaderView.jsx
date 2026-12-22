@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookMarked,
   ChevronLeft,
   ChevronRight,
   Play,
@@ -25,7 +26,6 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
   const [isPlayingAll, setIsPlayingAll] = useState(false);
   const [selectedWord, setSelectedWord] = useState(null);
 
-  // Telemetry state
   const startedAtRef = useRef(Date.now());
   const [replaysBySentence, setReplaysBySentence] = useState({});
   const [lookedUpWords, setLookedUpWords] = useState([]);
@@ -81,6 +81,10 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
   }, []);
 
   if (!lesson) return null;
+
+  const progressPct = sentences.length
+    ? Math.round(((activeIndex + 1) / sentences.length) * 100)
+    : 0;
 
   const handleTogglePlayAll = () => {
     if (isPlayingAll) {
@@ -163,8 +167,11 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
             e.stopPropagation();
             handleOpenWord(match);
           }}
-          className="underline decoration-dotted decoration-2 underline-offset-4 font-semibold px-1 rounded hover:opacity-80 cursor-pointer"
-          style={{ color: 'var(--accent)' }}
+          className="inline-block underline decoration-dotted decoration-2 underline-offset-4 font-bold px-1.5 rounded-lg transition hover:opacity-80 cursor-pointer"
+          style={{
+            color: 'var(--accent)',
+            backgroundColor: 'var(--accent-soft)',
+          }}
           title="Bấm để xem giải nghĩa từ khó"
         >
           {part}
@@ -175,31 +182,61 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
 
   return (
     <div className="space-y-6">
-      <article
-        className="rounded-2xl p-5 sm:p-8 border border-black/10 space-y-6"
-        style={{ backgroundColor: 'var(--bg-card)' }}
-      >
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-4">
-          <div>
-            <span
-              className="inline-block text-xs font-bold px-3 py-1 rounded-full mb-2"
-              style={{ backgroundColor: 'var(--focus-bg)', color: 'var(--accent)' }}
+      <article className="card-elevated rounded-3xl p-5 sm:p-8 space-y-6">
+        {/* Tiêu đề & Thanh tiến độ */}
+        <header className="space-y-4 pb-5 border-b" style={{ borderColor: 'var(--border-soft)' }}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                >
+                  <BookMarked className="w-3.5 h-3.5" />
+                  {lesson.grade}
+                </span>
+                {difficultWords.length > 0 && (
+                  <span
+                    className="text-xs font-semibold px-3 py-1 rounded-full"
+                    style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
+                  >
+                    {difficultWords.length} từ khó có giải nghĩa
+                  </span>
+                )}
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                {lesson.title}
+              </h2>
+            </div>
+
+            <div
+              className="text-sm font-bold px-4 py-2 rounded-2xl"
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
             >
-              {lesson.grade}
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold">{lesson.title}</h2>
+              Câu {activeIndex + 1} / {sentences.length}
+            </div>
           </div>
 
-          <div className="text-sm font-semibold px-3 py-1.5 rounded-xl border border-black/10">
-            Câu {activeIndex + 1} / {sentences.length}
+          <div
+            className="w-full h-2.5 rounded-full overflow-hidden"
+            style={{ backgroundColor: 'var(--bg-subtle)' }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent)' }}
+            />
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Thanh điều khiển đọc thành tiếng */}
+        <div
+          className="flex flex-wrap items-center gap-3 p-3.5 rounded-2xl"
+          style={{ backgroundColor: 'var(--bg-subtle)' }}
+        >
           <button
             type="button"
             onClick={handleSpeakCurrentSentence}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white cursor-pointer"
+            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white shadow-sm cursor-pointer transition active:scale-[0.98]"
             style={{ backgroundColor: 'var(--accent)' }}
           >
             <Volume2 className="w-4 h-4" />
@@ -209,38 +246,55 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
           <button
             type="button"
             onClick={handleTogglePlayAll}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm border-2 cursor-pointer"
-            style={{ backgroundColor: 'var(--bg-page)', borderColor: 'var(--accent)' }}
+            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm border-2 cursor-pointer transition active:scale-[0.98]"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--accent)' }}
           >
-            {isPlayingAll ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            <span>{isPlayingAll ? 'Dừng đọc' : 'Đọc cả bài'}</span>
+            {isPlayingAll ? (
+              <>
+                <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
+                <Square className="w-4 h-4" />
+                <span>Dừng đọc</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4" />
+                <span>Đọc cả bài</span>
+              </>
+            )}
           </button>
 
           <div className="flex items-center gap-1.5 ml-auto">
-            <span className="text-xs font-semibold mr-1">Tốc độ:</span>
-            {SPEED_OPTIONS.map((opt) => {
-              const active = Math.abs(profile.speechRate - opt.value) < 0.08;
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => onUpdateProfile?.({ speechRate: opt.value })}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--accent)' : 'var(--bg-page)',
-                    color: active ? '#ffffff' : 'var(--text-main)',
-                    borderColor: 'var(--accent)',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+            <span className="text-xs font-bold mr-1" style={{ color: 'var(--text-muted)' }}>
+              Tốc độ:
+            </span>
+            <div
+              className="inline-flex rounded-xl p-1 gap-1"
+              style={{ backgroundColor: 'var(--bg-card)' }}
+            >
+              {SPEED_OPTIONS.map((opt) => {
+                const active = Math.abs(profile.speechRate - opt.value) < 0.08;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => onUpdateProfile?.({ speechRate: opt.value })}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition"
+                    style={{
+                      backgroundColor: active ? 'var(--accent)' : 'transparent',
+                      color: active ? '#ffffff' : 'var(--text-main)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
+        {/* Nội dung bài đọc */}
         <div
-          className="space-y-3"
+          className="space-y-3.5 py-2"
           style={{
             fontSize: `${profile.fontSize}px`,
             lineHeight: profile.lineHeight,
@@ -259,7 +313,7 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
               <p
                 key={sentence.id}
                 onClick={() => setActiveIndex(idx)}
-                className={`p-3.5 rounded-xl cursor-pointer select-none ${rulerClass}`}
+                className={`px-5 py-4 rounded-2xl cursor-pointer select-none ${rulerClass}`}
               >
                 {renderSentenceWithWords(sentence.text)}
               </p>
@@ -267,27 +321,31 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
           })}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-black/10">
+        {/* Thanh chuyển dòng cỡ lớn */}
+        <footer
+          className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t"
+          style={{ borderColor: 'var(--border-soft)' }}
+        >
           <button
             type="button"
             disabled={activeIndex === 0}
             onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
-            className="flex items-center gap-2 px-5 py-3.5 rounded-xl font-bold text-base border-2 cursor-pointer disabled:opacity-40"
-            style={{ backgroundColor: 'var(--bg-page)', borderColor: 'var(--accent)' }}
+            className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-base border-2 cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--accent)' }}
           >
             <ChevronLeft className="w-5 h-5" />
             <span>Câu trước</span>
           </button>
 
-          <span className="text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
-            Phím ↑ / ↓ hoặc Space chuyển dòng • Phím R đọc lại • Bấm từ gạch chân để tra nghĩa
+          <span className="text-xs sm:text-sm text-center" style={{ color: 'var(--text-muted)' }}>
+            Phím ↑ / ↓ hoặc Space chuyển dòng • Phím R đọc lại • Chạm từ in đậm để tra nghĩa
           </span>
 
           <button
             type="button"
             disabled={activeIndex === sentences.length - 1}
             onClick={() => setActiveIndex((prev) => Math.min(sentences.length - 1, prev + 1))}
-            className="flex items-center gap-2 px-5 py-3.5 rounded-xl font-bold text-base text-white cursor-pointer disabled:opacity-40"
+            className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-base text-white shadow-sm cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
             style={{ backgroundColor: 'var(--accent)' }}
           >
             <span>Câu tiếp theo</span>
@@ -302,21 +360,29 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
         onScoreChange={handleScoreChange}
       />
 
-      {/* Nút hoàn thành & Thẻ Gợi ý cá nhân hóa */}
-      <section
-        className="rounded-2xl p-5 sm:p-6 border border-black/10 space-y-4"
-        style={{ backgroundColor: 'var(--bg-card)' }}
-      >
+      {/* Hoàn thành & Gợi ý cá nhân hóa */}
+      <section className="card-elevated rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm">
-            Đã nghe lại: <strong>{Object.values(replaysBySentence).reduce((a, b) => a + b, 0)} lần</strong> •
-            Đã tra: <strong>{lookedUpWords.length} từ khó</strong>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span
+              className="px-3 py-1.5 rounded-xl font-semibold"
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+            >
+              Nghe lại: <strong>{Object.values(replaysBySentence).reduce((a, b) => a + b, 0)} lần</strong>
+            </span>
+            <span
+              className="px-3 py-1.5 rounded-xl font-semibold"
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+            >
+              Đã tra: <strong>{lookedUpWords.length} từ khó</strong>
+            </span>
           </div>
+
           <button
             type="button"
             disabled={savingSession}
             onClick={handleFinishSession}
-            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-white cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-white shadow-sm cursor-pointer transition active:scale-[0.98] disabled:opacity-50"
             style={{ backgroundColor: 'var(--accent)' }}
           >
             <Save className="w-5 h-5" />
@@ -326,14 +392,14 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
 
         {adaptiveResult && (
           <div
-            className="p-4 rounded-xl border-2 space-y-3"
-            style={{ backgroundColor: 'var(--bg-page)', borderColor: 'var(--accent)' }}
+            className="p-5 rounded-2xl border-2 space-y-3"
+            style={{ backgroundColor: 'var(--focus-bg)', borderColor: 'var(--accent)' }}
           >
-            <div className="flex items-center gap-2 font-bold">
+            <div className="flex items-center gap-2 font-bold text-base">
               <Sparkles className="w-5 h-5" style={{ color: 'var(--accent)' }} />
               <span>Gợi ý cá nhân hóa sau buổi đọc ({adaptiveResult.durationSec} giây)</span>
             </div>
-            <ul className="list-disc pl-5 space-y-1 text-sm">
+            <ul className="list-disc pl-5 space-y-1.5 text-sm leading-relaxed">
               {adaptiveResult.suggestions.map((s, i) => (
                 <li key={i}>{s}</li>
               ))}
@@ -342,7 +408,7 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
               <button
                 type="button"
                 onClick={() => onUpdateProfile?.(adaptiveResult.recommendedPatch)}
-                className="px-4 py-2 rounded-xl text-sm font-bold text-white cursor-pointer"
+                className="px-5 py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer transition active:scale-[0.98]"
                 style={{ backgroundColor: 'var(--accent)' }}
               >
                 Áp dụng cấu hình đề xuất ngay

@@ -1,46 +1,61 @@
-
 :root,
 [data-theme="default"] {
-  --bg-page: #ffffff;
-  --bg-card: #f8fafc;
+  --bg-page: #f8fafc;
+  --bg-card: #ffffff;
+  --bg-subtle: #f1f5f9;
   --text-main: #0f172a;
   --text-muted: #64748b;
   --accent: #2563eb;
+  --accent-soft: #dbeafe;
   --focus-bg: #eff6ff;
-  --focus-border: #3b82f6;
+  --focus-border: #2563eb;
+  --border-soft: rgba(15, 23, 42, 0.1);
+  --shadow-card: 0 8px 28px -8px rgba(15, 23, 42, 0.08);
   --font-reading: system-ui, -apple-system, sans-serif;
 }
 
 [data-theme="cream"] {
-  --bg-page: #fdf6e3;
-  --bg-card: #f5ecd5;
-  --text-main: #2c241b;
-  --text-muted: #786b59;
-  --accent: #b45309;
+  --bg-page: #faf3e0;
+  --bg-card: #fffdf7;
+  --bg-subtle: #f3e6c8;
+  --text-main: #2d2217;
+  --text-muted: #7a6855;
+  --accent: #c2590a;
+  --accent-soft: #fde6c4;
   --focus-bg: #fef3c7;
   --focus-border: #d97706;
+  --border-soft: rgba(120, 72, 24, 0.14);
+  --shadow-card: 0 10px 30px -10px rgba(120, 72, 24, 0.12);
   --font-reading: 'Lexend', sans-serif;
 }
 
 [data-theme="pastel-blue"] {
-  --bg-page: #eef6fb;
-  --bg-card: #e0eff8;
-  --text-main: #1e293b;
-  --text-muted: #5b6e82;
-  --accent: #0369a1;
-  --focus-bg: #dbeafe;
+  --bg-page: #eaf4fb;
+  --bg-card: #ffffff;
+  --bg-subtle: #dbeefa;
+  --text-main: #162a3a;
+  --text-muted: #526d82;
+  --accent: #0284c7;
+  --accent-soft: #e0f2fe;
+  --focus-bg: #e0f2fe;
   --focus-border: #0284c7;
+  --border-soft: rgba(2, 132, 199, 0.15);
+  --shadow-card: 0 10px 30px -10px rgba(2, 132, 199, 0.12);
   --font-reading: 'Lexend', sans-serif;
 }
 
 [data-theme="high-contrast"] {
-  --bg-page: #111827;
-  --bg-card: #1f2937;
+  --bg-page: #0b1120;
+  --bg-card: #151f32;
+  --bg-subtle: #1e293b;
   --text-main: #fde047;
-  --text-muted: #9ca3af;
+  --text-muted: #cbd5e1;
   --accent: #38bdf8;
+  --accent-soft: #1e3a5f;
   --focus-bg: #1e293b;
   --focus-border: #fde047;
+  --border-soft: rgba(253, 224, 71, 0.25);
+  --shadow-card: 0 12px 32px -10px rgba(0, 0, 0, 0.6);
   --font-reading: 'Lexend', sans-serif;
 }
 
@@ -48,19 +63,28 @@
   background-color: var(--bg-page);
   color: var(--text-main);
   font-family: var(--font-reading);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.card-elevated {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-card);
 }
 
 .sentence-dimmed {
-  opacity: 0.22;
-  filter: blur(0.6px);
-  transition: opacity 0.2s ease, filter 0.2s ease;
+  opacity: 0.24;
+  filter: blur(0.4px);
+  transform: scale(0.995);
+  transition: all 0.22s ease;
 }
 
 .sentence-focused {
   background-color: var(--focus-bg);
-  border-left: 5px solid var(--focus-border);
+  border-left: 6px solid var(--focus-border);
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.08);
   opacity: 1;
   filter: none;
-  transition: all 0.2s ease;
+  transform: scale(1);
+  transition: all 0.22s ease;
 }
