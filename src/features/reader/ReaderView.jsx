@@ -21,7 +21,13 @@ const SPEED_OPTIONS = [
   { label: 'Nhanh', value: 1.15 },
 ];
 
-export default function ReaderView({ lesson, profile, studentName, onUpdateProfile }) {
+export default function ReaderView({
+  lesson,
+  profile,
+  studentName,
+  onUpdateProfile,
+  onProgressChange,
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlayingAll, setIsPlayingAll] = useState(false);
   const [selectedWord, setSelectedWord] = useState(null);
@@ -48,6 +54,10 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
     return () => stopSpeech();
   }, [lesson?.id]);
 
+  useEffect(() => {
+    onProgressChange?.(activeIndex, sentences.length);
+  }, [activeIndex, sentences.length, onProgressChange]);
+
   const handleSpeakCurrentSentence = useCallback(() => {
     const sentence = sentences[activeIndex];
     if (!sentence) return;
@@ -56,8 +66,8 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
       ...prev,
       [sentence.id]: (prev[sentence.id] || 0) + 1,
     }));
-    speakText(sentence.text, profile.speechRate);
-  }, [sentences, activeIndex, profile.speechRate]);
+    speakText(sentence.text, profile.speechRate, profile.voice);
+  }, [sentences, activeIndex, profile.speechRate, profile.voice]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -97,6 +107,7 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
       lesson,
       startIndex: activeIndex,
       rate: profile.speechRate,
+      voice: profile.voice,
       onSentenceChange: (idx) => setActiveIndex(idx),
       onEnd: () => setIsPlayingAll(false),
     });
@@ -183,8 +194,10 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
   return (
     <div className="space-y-6">
       <article className="card-elevated rounded-3xl p-5 sm:p-8 space-y-6">
-        {/* Tiêu đề & Thanh tiến độ */}
-        <header className="space-y-4 pb-5 border-b" style={{ borderColor: 'var(--border-soft)' }}>
+        <header
+          className="space-y-4 pb-5 border-b"
+          style={{ borderColor: 'var(--border-soft)' }}
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -228,7 +241,6 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
           </div>
         </header>
 
-        {/* Thanh điều khiển đọc thành tiếng */}
         <div
           className="flex flex-wrap items-center gap-3 p-3.5 rounded-2xl"
           style={{ backgroundColor: 'var(--bg-subtle)' }}
@@ -292,7 +304,6 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
           </div>
         </div>
 
-        {/* Nội dung bài đọc */}
         <div
           className="space-y-3.5 py-2"
           style={{
@@ -321,7 +332,6 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
           })}
         </div>
 
-        {/* Thanh chuyển dòng cỡ lớn */}
         <footer
           className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t"
           style={{ borderColor: 'var(--border-soft)' }}
@@ -357,10 +367,10 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
       <QuizPanel
         lesson={lesson}
         speechRate={profile.speechRate}
+        voice={profile.voice}
         onScoreChange={handleScoreChange}
       />
 
-      {/* Hoàn thành & Gợi ý cá nhân hóa */}
       <section className="card-elevated rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -368,7 +378,8 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
               className="px-3 py-1.5 rounded-xl font-semibold"
               style={{ backgroundColor: 'var(--bg-subtle)' }}
             >
-              Nghe lại: <strong>{Object.values(replaysBySentence).reduce((a, b) => a + b, 0)} lần</strong>
+              Nghe lại:{' '}
+              <strong>{Object.values(replaysBySentence).reduce((a, b) => a + b, 0)} lần</strong>
             </span>
             <span
               className="px-3 py-1.5 rounded-xl font-semibold"
@@ -421,6 +432,7 @@ export default function ReaderView({ lesson, profile, studentName, onUpdateProfi
       <DictionaryModal
         wordItem={selectedWord}
         speechRate={profile.speechRate}
+        voice={profile.voice}
         onClose={() => setSelectedWord(null)}
       />
     </div>

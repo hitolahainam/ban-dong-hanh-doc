@@ -49,7 +49,7 @@ export function exportSessionsToCsv(sessions) {
     s.totalReplays ?? 0,
     (s.lookedUpWords || []).length,
 
-    `${s.quizScore ?? 0} / ${s.quizTotal ?? 0} câu`,
+`${s.quizScore ?? 0} / ${s.quizTotal ?? 0} câu`,
     (s.suggestions || []).join(' | '),
   ]);
 

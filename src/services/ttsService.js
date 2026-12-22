@@ -2,7 +2,13 @@ let currentAudio = null;
 let stopRequested = false;
 const audioUrlCache = new Map();
 
-export const DEFAULT_VOICE = 'hn-quynhanh';
+export const VOICE_OPTIONS = [
+  { id: 'hn-quynhanh', label: 'Miền Bắc', desc: 'Cô Quỳnh Anh (dịu nhẹ)' },
+  { id: 'hue-maingoc', label: 'Miền Trung', desc: 'Cô Mai Ngọc (ấm áp)' },
+  { id: 'hcm-diemmy', label: 'Miền Nam', desc: 'Cô Diễm My (ngọt ngào)' },
+];
+
+export const DEFAULT_VOICE = VOICE_OPTIONS[0].id;
 
 export function stopSpeech() {
   stopRequested = true;
@@ -15,7 +21,8 @@ export function stopSpeech() {
 
 async function fetchTtsAudioUrl(text, speed = 0.9, voice = DEFAULT_VOICE) {
   const safeSpeed = Math.min(1.2, Math.max(0.8, Number(speed) || 0.9));
-  const cacheKey = `${voice}|${safeSpeed}|${text}`;
+  const safeVoice = voice || DEFAULT_VOICE;
+  const cacheKey = `${safeVoice}|${safeSpeed}|${text}`;
 
   if (audioUrlCache.has(cacheKey)) {
     return audioUrlCache.get(cacheKey);
@@ -24,7 +31,7 @@ async function fetchTtsAudioUrl(text, speed = 0.9, voice = DEFAULT_VOICE) {
   const res = await fetch('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voice, speed: safeSpeed }),
+    body: JSON.stringify({ text, voice: safeVoice, speed: safeSpeed }),
   });
 
   if (!res.ok) {
@@ -37,7 +44,7 @@ async function fetchTtsAudioUrl(text, speed = 0.9, voice = DEFAULT_VOICE) {
   return url;
 }
 
-export async function speakText(text, rate = 0.9, onEnd) {
+export async function speakText(text, rate = 0.9, voice = DEFAULT_VOICE, onEnd) {
   stopSpeech();
   stopRequested = false;
   if (!text) {
@@ -46,7 +53,7 @@ export async function speakText(text, rate = 0.9, onEnd) {
   }
 
   try {
-    const url = await fetchTtsAudioUrl(text, rate);
+    const url = await fetchTtsAudioUrl(text, rate, voice);
     if (stopRequested) return;
 
     const audio = new Audio(url);
@@ -63,7 +70,14 @@ export async function speakText(text, rate = 0.9, onEnd) {
   }
 }
 
-export function playLessonHybrid({ lesson, startIndex = 0, rate = 0.9, onSentenceChange, onEnd }) {
+export function playLessonHybrid({
+  lesson,
+  startIndex = 0,
+  rate = 0.9,
+  voice = DEFAULT_VOICE,
+  onSentenceChange,
+  onEnd,
+}) {
   stopSpeech();
   stopRequested = false;
 
@@ -81,7 +95,7 @@ export function playLessonHybrid({ lesson, startIndex = 0, rate = 0.9, onSentenc
     onSentenceChange?.(index);
 
     try {
-      const url = await fetchTtsAudioUrl(sentences[index].text, rate);
+      const url = await fetchTtsAudioUrl(sentences[index].text, rate, voice);
       if (stopRequested) return;
 
       const audio = new Audio(url);
