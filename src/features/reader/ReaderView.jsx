@@ -332,35 +332,39 @@ export default function ReaderView({
           })}
         </div>
 
-        <footer
-          className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t"
+<footer
+          className="space-y-3 pt-5 border-t"
           style={{ borderColor: 'var(--border-soft)' }}
         >
-          <button
-            type="button"
-            disabled={activeIndex === 0}
-            onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
-            className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-base border-2 cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
-            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--accent)' }}
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span>Câu trước</span>
-          </button>
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              disabled={activeIndex === 0}
+              onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
+              className="flex items-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl font-bold text-sm sm:text-base border-2 cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
+              style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--accent)' }}
+            >
+              <ChevronLeft className="w-5 h-5" />
+              <span>Câu trước</span>
+            </button>
 
-          <span className="text-xs sm:text-sm text-center" style={{ color: 'var(--text-muted)' }}>
-            Phím ↑ / ↓ hoặc Space chuyển dòng • Phím R đọc lại • Chạm từ in đậm để tra nghĩa
-          </span>
+            <button
+              type="button"
+              disabled={activeIndex === sentences.length - 1}
+              onClick={() =>
+                setActiveIndex((prev) => Math.min(sentences.length - 1, prev + 1))
+              }
+              className="flex items-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl font-bold text-sm sm:text-base text-white shadow-sm cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
+              style={{ backgroundColor: 'var(--accent)' }}
+            >
+              <span>Câu tiếp theo</span>
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
 
-          <button
-            type="button"
-            disabled={activeIndex === sentences.length - 1}
-            onClick={() => setActiveIndex((prev) => Math.min(sentences.length - 1, prev + 1))}
-            className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-base text-white shadow-sm cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
-            style={{ backgroundColor: 'var(--accent)' }}
-          >
-            <span>Câu tiếp theo</span>
-            <ChevronRight className="w-5 h-5" />
-          </button>
+          <p className="text-xs text-center" style={{ color: 'var(--text-muted)' }}>
+            Mẹo: Phím ↑ / ↓ hoặc Space chuyển dòng • Phím R đọc lại • Chạm từ in đậm để tra nghĩa
+          </p>
         </footer>
       </article>
 

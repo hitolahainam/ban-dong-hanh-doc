@@ -1,4 +1,16 @@
-import { Check, Eye, EyeOff, Minus, Plus, Sparkles, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  EyeOff,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+  Volume2,
+} from 'lucide-react';
 import { READING_PRESETS } from '../../core/presets';
 import { VOICE_OPTIONS } from '../../services/ttsService';
 
@@ -16,16 +28,18 @@ const LINE_HEIGHT_OPTIONS = [
 ];
 
 export default function PresetBar({ profile, onSelectPreset, onUpdateProfile }) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   return (
     <section
-      className="card-elevated rounded-3xl p-4 sm:p-5 space-y-5"
+      className="card-elevated rounded-3xl p-4 sm:p-5 space-y-4"
       aria-label="Bảng cá nhân hóa đọc"
     >
       {/* 1. Hồ sơ 1 chạm */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-2 font-bold text-sm">
           <Sparkles className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-          <span>Hồ sơ hỗ trợ 1 chạm</span>
+          <span>Chế độ đọc 1 chạm</span>
         </div>
 
         <div className="grid grid-cols-1 gap-2">
@@ -68,108 +82,131 @@ export default function PresetBar({ profile, onSelectPreset, onUpdateProfile }) 
         </div>
       </div>
 
-      {/* 2. Chọn giọng đọc 3 miền */}
-      <div className="space-y-2 pt-4 border-t" style={{ borderColor: 'var(--border-soft)' }}>
-        <div className="flex items-center gap-2 font-bold text-sm">
-          <Volume2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-          <span>Giọng đọc 3 miền</span>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {VOICE_OPTIONS.map((v) => {
-            const active = (profile.voice || 'hn-quynhanh') === v.id;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => onUpdateProfile({ voice: v.id })}
-                className="px-2 py-2 rounded-xl text-xs font-bold border-2 cursor-pointer transition text-center"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'var(--bg-subtle)',
-                  color: active ? '#ffffff' : 'var(--text-main)',
-                  borderColor: active ? 'var(--accent)' : 'transparent',
-                }}
-                title={v.desc}
-              >
-                {v.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 2. Nút Soi dòng luôn sẵn tay */}
+      <button
+        type="button"
+        onClick={() => onUpdateProfile({ rulerEnabled: !profile.rulerEnabled })}
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm border-2 cursor-pointer transition active:scale-[0.98]"
+        style={{
+          backgroundColor: profile.rulerEnabled ? 'var(--accent)' : 'var(--bg-card)',
+          color: profile.rulerEnabled ? '#ffffff' : 'var(--text-main)',
+          borderColor: 'var(--accent)',
+        }}
+      >
+        {profile.rulerEnabled ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+        <span>{profile.rulerEnabled ? 'Đang bật Soi dòng' : 'Bật Soi dòng / Che nhiễu'}</span>
+      </button>
 
-      {/* 3. Tinh chỉnh Cỡ chữ, Giãn dòng & Soi dòng */}
-      <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--border-soft)' }}>
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold">Cỡ chữ</span>
-          <div
-            className="inline-flex items-center rounded-xl p-1 gap-1"
-            style={{ backgroundColor: 'var(--bg-subtle)' }}
-          >
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateProfile({ fontSize: Math.max(16, profile.fontSize - 2) })
-              }
-              className="p-1.5 rounded-lg cursor-pointer"
-              style={{ backgroundColor: 'var(--bg-card)' }}
-              aria-label="Giảm cỡ chữ"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <span className="w-11 text-center font-bold text-xs">{profile.fontSize}px</span>
-            <button
-              type="button"
-              onClick={() =>
-                onUpdateProfile({ fontSize: Math.min(36, profile.fontSize + 2) })
-              }
-              className="p-1.5 rounded-lg cursor-pointer"
-              style={{ backgroundColor: 'var(--bg-card)' }}
-              aria-label="Tăng cỡ chữ"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold">Giãn dòng</span>
-          <div
-            className="inline-flex rounded-xl p-1 gap-1"
-            style={{ backgroundColor: 'var(--bg-subtle)' }}
-          >
-            {LINE_HEIGHT_OPTIONS.map((opt) => {
-              const isSelected = Math.abs(profile.lineHeight - opt.value) < 0.15;
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => onUpdateProfile({ lineHeight: opt.value })}
-                  className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: isSelected ? 'var(--accent)' : 'transparent',
-                    color: isSelected ? '#ffffff' : 'var(--text-main)',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
+      {/* 3. Nút gập / mở Tùy chỉnh nâng cao */}
+      <div className="pt-2 border-t" style={{ borderColor: 'var(--border-soft)' }}>
         <button
           type="button"
-          onClick={() => onUpdateProfile({ rulerEnabled: !profile.rulerEnabled })}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border-2 cursor-pointer transition"
-          style={{
-            backgroundColor: profile.rulerEnabled ? 'var(--accent)' : 'var(--bg-card)',
-            color: profile.rulerEnabled ? '#ffffff' : 'var(--text-main)',
-            borderColor: 'var(--accent)',
-          }}
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition"
+          style={{ backgroundColor: 'var(--bg-subtle)' }}
         >
-          {profile.rulerEnabled ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-          <span>{profile.rulerEnabled ? 'Đang bật Soi dòng' : 'Bật Soi dòng / Che nhiễu'}</span>
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            <span>Tùy chỉnh nâng cao (Giọng, Cỡ chữ)</span>
+          </span>
+          {showAdvanced ? (
+            <ChevronUp className="w-4 h-4" />
+          ) : (
+            <ChevronDown className="w-4 h-4" />
+          )}
         </button>
+
+        {showAdvanced && (
+          <div className="mt-3 space-y-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 font-bold text-xs">
+                <Volume2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                <span>Giọng đọc 3 miền</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {VOICE_OPTIONS.map((v) => {
+                  const active = (profile.voice || 'hn-quynhanh') === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => onUpdateProfile({ voice: v.id })}
+                      className="px-2 py-2 rounded-xl text-xs font-bold border-2 cursor-pointer transition text-center"
+                      style={{
+                        backgroundColor: active ? 'var(--accent)' : 'var(--bg-subtle)',
+                        color: active ? '#ffffff' : 'var(--text-main)',
+                        borderColor: active ? 'var(--accent)' : 'transparent',
+                      }}
+                      title={v.desc}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold">Cỡ chữ</span>
+              <div
+                className="inline-flex items-center rounded-xl p-1 gap-1"
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateProfile({ fontSize: Math.max(16, profile.fontSize - 2) })
+                  }
+                  className="p-1.5 rounded-lg cursor-pointer"
+                  style={{ backgroundColor: 'var(--bg-card)' }}
+                  aria-label="Giảm cỡ chữ"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="w-11 text-center font-bold text-xs">
+                  {profile.fontSize}px
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateProfile({ fontSize: Math.min(36, profile.fontSize + 2) })
+                  }
+                  className="p-1.5 rounded-lg cursor-pointer"
+                  style={{ backgroundColor: 'var(--bg-card)' }}
+                  aria-label="Tăng cỡ chữ"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold">Giãn dòng</span>
+              <div
+                className="inline-flex rounded-xl p-1 gap-1"
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+              >
+                {LINE_HEIGHT_OPTIONS.map((opt) => {
+                  const isSelected = Math.abs(profile.lineHeight - opt.value) < 0.15;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => onUpdateProfile({ lineHeight: opt.value })}
+                      className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
+                      style={{
+                        backgroundColor: isSelected ? 'var(--accent)' : 'transparent',
+                        color: isSelected ? '#ffffff' : 'var(--text-main)',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
