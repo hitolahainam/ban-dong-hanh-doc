@@ -1,0 +1,65 @@
+[
+  {
+    "id": "hat-mam-nho",
+    "title": "Hạt mầm nhỏ kiên trì",
+    "grade": "Lớp 2",
+    "isSample": true,
+    "audioUrl": null,
+    "sentences": [
+      { "id": "s1", "text": "Dưới lớp đất ẩm, có một hạt mầm nhỏ đang ngủ say.", "startSec": 0, "endSec": 4 },
+      { "id": "s2", "text": "Một sáng mùa xuân, cơn mưa phùn rơi xuống mát rượi.", "startSec": 4, "endSec": 8 },
+      { "id": "s3", "text": "Hạt mầm thức dậy và bắt đầu vươn mình đẩy lớp đất cứng.", "startSec": 8, "endSec": 13 },
+      { "id": "s4", "text": "Dù gặp vài viên sỏi nhỏ chắn đường, hạt mầm vẫn kiên trì đi tiếp.", "startSec": 13, "endSec": 18 },
+      { "id": "s5", "text": "Cuối cùng, hai chiếc lá xanh non đã nhú lên đón ánh nắng ấm áp.", "startSec": 18, "endSec": 23 }
+    ],
+    "difficultWords": [
+      { "word": "mưa phùn", "meaning": "Cơn mưa hạt rất nhỏ, rơi nhẹ vào mùa xuân.", "example": "Trời lất phất mưa phùn." },
+      { "word": "vươn mình", "meaning": "Rướn thẳng người lên cao một cách mạnh mẽ.", "example": "Cây non vươn mình đón nắng." },
+      { "word": "kiên trì", "meaning": "Cố gắng làm đến cùng, không bỏ cuộc khi gặp khó.", "example": "Em kiên trì luyện đọc mỗi ngày." },
+      { "word": "nhú lên", "meaning": "Mới bắt đầu mọc trồi ra khỏi mặt đất.", "example": "Mầm xanh vừa nhú lên sau mưa." }
+    ],
+    "quiz": [
+      {
+        "question": "Điều gì đã đánh thức hạt mầm nhỏ dậy?",
+        "options": ["Cơn mưa phùn mùa xuân", "Tiếng sấm rất to", "Cơn gió lạnh mùa đông"],
+        "correctIndex": 0
+      },
+      {
+        "question": "Khi gặp viên sỏi chắn đường, hạt mầm đã làm gì?",
+        "options": ["Quay lại ngủ tiếp", "Kiên trì đi tiếp", "Khóc gọi mẹ"],
+        "correctIndex": 1
+      }
+    ]
+  },
+  {
+    "id": "chiec-o-cua-nhim",
+    "title": "Chiếc ô của bạn Nhím",
+    "grade": "Lớp 2",
+    "isSample": true,
+    "audioUrl": null,
+    "sentences": [
+      { "id": "s1", "text": "Chiều nay trời bỗng đổ mưa rào tí tách trên khu rừng.", "startSec": 0, "endSec": 4 },
+      { "id": "s2", "text": "Nhím con đang cầm chiếc lá sen to làm ô đi về nhà.", "startSec": 4, "endSec": 8 },
+      { "id": "s3", "text": "Giữa đường, Nhím thấy Sóc nhỏ đang run rẩy dưới gốc cây.", "startSec": 8, "endSec": 12 },
+      { "id": "s4", "text": "Nhím vội chạy lại che chở cho Sóc cùng đi chung chiếc ô.", "startSec": 12, "endSec": 17 },
+      { "id": "s5", "text": "Cả hai vừa đi vừa cười nói, lòng cảm thấy thật ấm áp.", "startSec": 17, "endSec": 21 }
+    ],
+    "difficultWords": [
+      { "word": "tí tách", "meaning": "Tiếng hạt mưa rơi đều nhẹ xuống lá cây.", "example": "Mưa rơi tí tách ngoài hiên." },
+      { "word": "run rẩy", "meaning": "Người rung lên vì bị lạnh hoặc sợ.", "example": "Chú sóc run rẩy dưới trời mưa." },
+      { "word": "che chở", "meaning": "Bảo vệ, giúp đỡ người khác khỏi mưa nắng hay nguy hiểm.", "example": "Nhím dùng lá sen che chở cho Sóc." }
+    ],
+    "quiz": [
+      {
+        "question": "Nhím con dùng vật gì để làm ô đi mưa?",
+        "options": ["Chiếc lá sen to", "Chiếc mũ vải", "Cành cây khô"],
+        "correctIndex": 0
+      },
+      {
+        "question": "Nhím đã giúp ai trên đường về nhà?",
+        "options": ["Bạn Thỏ", "Bạn Sóc nhỏ", "Bạn Gấu"],
+        "correctIndex": 1
+      }
+    ]
+  }
+]
