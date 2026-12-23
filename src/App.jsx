@@ -7,6 +7,7 @@ import {
   User,
   GraduationCap,
   Lock,
+  Sparkles,
 } from 'lucide-react';
 import * as presetsModule from './core/presets';
 import { subscribeClasses } from './services/classService';
@@ -42,7 +43,7 @@ const stopSpeaking = () => {
 };
 
 export default function App() {
-  const [mode, setMode] = useState('student'); // 'student' | 'teacher'
+  const [mode, setMode] = useState('student');
   const [studentSession, setStudentSession] = useState(null);
   const [teacherUnlocked, setTeacherUnlocked] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
@@ -64,9 +65,10 @@ export default function App() {
       letterSpacing: 0.02,
       wordSpacing: 0.08,
       readingRuler: false,
+      rulerEnabled: false,
       sentenceMode: false,
       focusSentence: false,
-      speechRate: 1.0,
+      speechRate: 0.95,
       voice: 'hue-maingoc',
       ...first,
     };
@@ -79,7 +81,6 @@ export default function App() {
     completed: false,
   });
 
-  // 1. Lắng nghe danh sách lớp & bài đọc real-time từ Firestore
   useEffect(() => {
     const unsubClasses = subscribeClasses(setClasses);
     const unsubLessons = subscribeLessons(setLessons);
@@ -89,12 +90,10 @@ export default function App() {
     };
   }, []);
 
-  // 2. Đồng bộ theme lên thẻ html
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', profile.theme || 'default');
   }, [profile.theme]);
 
-  // 3. Nếu giáo viên xóa lớp mà học sinh đang học → tự đẩy về màn hình cổng
   useEffect(() => {
     if (!studentSession || classes.length === 0) return;
     const stillExists = classes.some((c) => c.id === studentSession.classId);
@@ -106,7 +105,6 @@ export default function App() {
     }
   }, [classes, studentSession]);
 
-  // 4. Lọc bài đọc theo lớp của học sinh
   const visibleLessons = useMemo(() => {
     if (!studentSession) return lessons;
     return lessons.filter((l) => !l.classId || l.classId === studentSession.classId);
@@ -129,7 +127,6 @@ export default function App() {
     }
   }, [activeLesson?.id]);
 
-  // Fix lỗi lặp vô hạn: giữ cố định tham chiếu hàm và chỉ cập nhật khi tiến độ thực sự thay đổi
   const handleProgressChange = useCallback((arg1, arg2, arg3) => {
     setReadingProgress((prev) => {
       const next =
@@ -156,7 +153,6 @@ export default function App() {
     });
   }, []);
 
-  // Fix lỗi presetId undefined: luôn giữ đồng bộ cả id và presetId
   const handleUpdateProfile = useCallback((next) => {
     setProfile((prev) => {
       const raw = typeof next === 'function' ? next(prev) : { ...prev, ...next };
@@ -193,7 +189,6 @@ export default function App() {
     [handleUpdateProfile]
   );
 
-  // Chỉ cho mở PIN Giáo viên từ màn hình cổng, luôn khóa lại PIN trước khi mở
   const handleOpenTeacher = () => {
     if (studentSession) return;
     stopSpeaking();
@@ -207,14 +202,12 @@ export default function App() {
     setMode('teacher');
   };
 
-  // Thoát chế độ Giáo viên → khóa PIN ngay lập tức
   const handleExitTeacher = () => {
     stopSpeaking();
     setTeacherUnlocked(false);
     setMode('student');
   };
 
-  // Học sinh đăng nhập vào lớp
   const handleEnterStudent = (sessionInfo) => {
     setStudentSession(sessionInfo);
     setMode('student');
@@ -222,7 +215,6 @@ export default function App() {
     setShowPinModal(false);
   };
 
-  // Học sinh thoát lớp về màn hình cổng
   const handleExitStudent = () => {
     stopSpeaking();
     setStudentSession(null);
@@ -231,8 +223,14 @@ export default function App() {
 
   const activeVoice = profile.voice || voice;
   const activePresetId = profile.presetId || profile.id || 'standard';
+  const isDefaultTheme =
+    !profile.theme || profile.theme === 'default' || profile.theme === 'standard';
 
-  // --- MÀN HÌNH 1: CỔNG ĐĂNG NHẬP HỌC SINH & LỐI VÀO GIÁO VIÊN ---
+  const topProgressPct = readingProgress.totalSentences
+    ? Math.round(((readingProgress.currentIndex + 1) / readingProgress.totalSentences) * 100)
+    : 0;
+
+  // --- MÀN HÌNH 1: CỔNG ĐĂNG NHẬP ---
   if (mode === 'student' && !studentSession) {
     return (
       <>
@@ -251,22 +249,22 @@ export default function App() {
     );
   }
 
-  // --- MÀN HÌNH 2: KHU VỰC GIÁO VIÊN ---
+  // --- MÀN HÌNH 2: GIÁO VIÊN ---
   if (mode === 'teacher' && teacherUnlocked) {
     return (
       <div className="min-h-screen bg-slate-50 text-slate-900">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm">
                 <GraduationCap className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-base font-bold text-slate-900 sm:text-lg">
+                  <h1 className="text-base font-extrabold text-slate-900 sm:text-lg">
                     Bạn Đồng Hành Đọc Cùng Em
                   </h1>
-                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700">
                     Quản lý Giáo viên
                   </span>
                 </div>
@@ -279,7 +277,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleExitTeacher}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer transition"
             >
               <Lock className="h-4 w-4 text-slate-500" />
               Thoát & Khóa PIN
@@ -294,26 +292,45 @@ export default function App() {
     );
   }
 
-  // --- MÀN HÌNH 3: KHÔNG GIAN HỌC TẬP CỦA HỌC SINH (KHÔNG CÓ NÚT GIÁO VIÊN) ---
+  // --- MÀN HÌNH 3: KHÔNG GIAN HỌC TẬP HỌC SINH (ĐỒNG BỘ PHONG CÁCH SLIDE 1) ---
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] transition-colors duration-200">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+    <div
+      className="min-h-screen transition-colors duration-200"
+      style={{
+        color: 'var(--text-main)',
+        background: isDefaultTheme
+          ? 'radial-gradient(circle at 88% 12%, rgba(13, 148, 136, 0.11) 0%, transparent 38%), radial-gradient(circle at 8% 90%, rgba(245, 158, 11, 0.12) 0%, transparent 36%), linear-gradient(135deg, #fffdf7 0%, #eff6ff 100%)'
+          : 'var(--bg-page)',
+      }}
+    >
+      {/* Header kính mờ hiện đại + thanh tiến trình gradient */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-md transition-colors"
+        style={{
+          backgroundColor: isDefaultTheme ? 'rgba(255, 255, 255, 0.88)' : 'var(--bg-card)',
+          borderColor: 'var(--border-soft)',
+        }}
+      >
         <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-teal-500 text-white shadow-sm">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-slate-900 sm:text-lg">
-                  Bạn Đồng Hành Đọc Cùng Em
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base sm:text-lg font-black tracking-tight">
+                  Bạn Đồng Hành{' '}
+                  <span className="bg-gradient-to-r from-blue-600 to-teal-600 bg-clip-text text-transparent">
+                    Đọc Cùng Em
+                  </span>
                 </h1>
-                <span className="hidden rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 sm:inline-block">
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-xs font-bold text-teal-700">
+                  <Sparkles className="h-3 w-3" />
                   {studentSession.className}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Trợ lý đọc và học tập cá nhân hóa cho học sinh Tiểu học
+              <p className="text-xs hidden sm:block" style={{ color: 'var(--text-muted)' }}>
+                Không gian luyện đọc hòa nhập cá nhân hóa
               </p>
             </div>
           </div>
@@ -322,16 +339,25 @@ export default function App() {
             <button
               type="button"
               onClick={() => setFocusMode((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold transition cursor-pointer ${
                 focusMode
-                  ? 'border-blue-600 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                  : 'hover:opacity-90'
               }`}
+              style={
+                focusMode
+                  ? undefined
+                  : {
+                      backgroundColor: 'var(--bg-card)',
+                      borderColor: 'var(--border-soft)',
+                      color: 'var(--text-main)',
+                    }
+              }
             >
               {focusMode ? (
                 <>
                   <Minimize2 className="h-4 w-4" />
-                  <span className="hidden sm:inline">Thoát Tập trung</span>
+                  <span className="hidden sm:inline">Hiện lại 3 cột</span>
                 </>
               ) : (
                 <>
@@ -344,12 +370,28 @@ export default function App() {
             <button
               type="button"
               onClick={handleExitStudent}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-bold hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer"
+              style={{
+                backgroundColor: 'var(--bg-card)',
+                borderColor: 'var(--border-soft)',
+                color: 'var(--text-main)',
+              }}
             >
               <LogOut className="h-4 w-4" />
               <span>Thoát lớp</span>
             </button>
           </div>
+        </div>
+
+        {/* Thanh tiến độ đọc mảnh gradient chuẩn Slide 1 */}
+        <div className="h-1 w-full bg-slate-200/50">
+          <div
+            className="h-full transition-all duration-300"
+            style={{
+              width: `${topProgressPct}%`,
+              background: 'linear-gradient(90deg, #2563eb, #0d9488, #f59e0b)',
+            }}
+          />
         </div>
       </header>
 
@@ -361,39 +403,62 @@ export default function App() {
               : 'grid-cols-1 lg:grid-cols-12'
           }`}
         >
-          {/* Cột trái: Thông tin học sinh & Thư viện bài đọc của lớp */}
+          {/* Cột trái: Thẻ học sinh & Thư viện bài đọc */}
           {!focusMode && (
             <aside className="space-y-4 lg:col-span-3">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600">
-                    <User className="h-5 w-5" />
+              <div
+                className="rounded-3xl border p-5 shadow-[0_12px_32px_rgba(15,23,42,0.06)]"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-soft)',
+                }}
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-teal-500 text-white shadow-sm">
+                    <User className="h-6 w-6" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <p
+                      className="text-[11px] font-extrabold uppercase tracking-wider"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
                       Học sinh đang đọc
                     </p>
-                    <p className="truncate text-base font-bold text-slate-800">
+                    <p className="truncate text-lg font-extrabold">
                       {studentSession.studentName}
                     </p>
-                    <p className="text-xs font-medium text-blue-600">
+                    <span className="mt-0.5 inline-block rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
                       {studentSession.className}
-                    </p>
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Thư viện bài đọc ({visibleLessons.length})
-                </h2>
+              <div
+                className="rounded-3xl border p-5 shadow-[0_12px_32px_rgba(15,23,42,0.06)]"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-soft)',
+                }}
+              >
+                <div className="mb-3.5 flex items-center justify-between">
+                  <h2
+                    className="text-xs font-extrabold uppercase tracking-wider"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    Thư viện bài đọc
+                  </h2>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                    {visibleLessons.length} bài
+                  </span>
+                </div>
 
                 {visibleLessons.length === 0 ? (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
                     Lớp hiện chưa có bài đọc nào.
                   </p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {visibleLessons.map((lesson) => {
                       const isSelected = activeLesson?.id === lesson.id;
                       return (
@@ -404,17 +469,22 @@ export default function App() {
                             stopSpeaking();
                             setSelectedLessonId(lesson.id);
                           }}
-                          className={`w-full rounded-xl border p-3 text-left transition ${
-                            isSelected
-                              ? 'border-blue-500 bg-blue-50/70 shadow-sm'
-                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                          className={`w-full rounded-2xl border-2 p-3.5 text-left transition cursor-pointer ${
+                            isSelected ? 'shadow-sm' : 'hover:opacity-90'
                           }`}
+                          style={{
+                            borderColor: isSelected ? 'var(--accent)' : 'var(--border-soft)',
+                            backgroundColor: isSelected ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                          }}
                         >
-                          <p className="font-semibold text-slate-800 line-clamp-1">
+                          <p className="font-extrabold text-sm line-clamp-1">
                             {lesson.title}
                           </p>
-                          <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
-                            <span>Lớp {lesson.grade || 2}</span>
+                          <div
+                            className="mt-1.5 flex items-center justify-between text-xs font-semibold"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            <span>{lesson.grade || 'Lớp 2'}</span>
                             <span>{lesson.sentences?.length || 0} câu</span>
                           </div>
                         </button>
@@ -430,55 +500,42 @@ export default function App() {
           <section className={focusMode ? 'col-span-1' : 'lg:col-span-6'}>
             {activeLesson ? (
               <ReaderView
-  key={`${studentSession.classId}-${activeLesson.id}`}
-  lesson={activeLesson}
-  profile={profile}
-  preset={profile}
-  presetId={activePresetId}
-  settings={profile}
-  voice={activeVoice}
-  onChangeProfile={handleUpdateProfile}
-  onUpdateProfile={handleUpdateProfile}
-  studentName={studentSession.studentName}
-  classItem={{
-    id: studentSession.classId,
-    name: studentSession.className,
-    code: studentSession.classCode,
-  }}
-  activeClass={{
-    id: studentSession.classId,
-    name: studentSession.className,
-    code: studentSession.classCode,
-  }}
-  studentClass={{
-    id: studentSession.classId,
-    name: studentSession.className,
-    classId: studentSession.classId,
-    className: studentSession.className,
-  }}
-  classId={studentSession.classId}
-  className={studentSession.className}
-  onProgressChange={handleProgressChange}
-/>
+                key={`${studentSession.classId}-${activeLesson.id}`}
+                lesson={activeLesson}
+                profile={profile}
+                studentName={studentSession.studentName}
+                classItem={{
+                  id: studentSession.classId,
+                  name: studentSession.className,
+                  code: studentSession.classCode,
+                }}
+                onUpdateProfile={handleUpdateProfile}
+                onProgressChange={handleProgressChange}
+              />
             ) : (
-              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500 shadow-sm">
+              <div
+                className="rounded-3xl border p-10 text-center shadow-sm"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border-soft)',
+                  color: 'var(--text-muted)',
+                }}
+              >
                 Đang tải bài đọc...
               </div>
             )}
           </section>
 
-          {/* Cột phải: Linh vật Cú đồng hành & Hồ sơ hỗ trợ 1 chạm */}
+          {/* Cột phải: Linh vật Cú & Hồ sơ hỗ trợ 1 chạm */}
           {!focusMode && (
             <aside className="space-y-4 lg:col-span-3">
               <CompanionMascot
                 studentName={studentSession.studentName}
                 currentIndex={readingProgress.currentIndex}
-                currentSentenceIndex={readingProgress.currentIndex}
                 totalSentences={readingProgress.totalSentences}
                 completed={readingProgress.completed}
-                isCompleted={readingProgress.completed}
                 voice={activeVoice}
-                speechRate={profile.speechRate || 1.0}
+                speechRate={profile.speechRate || 0.95}
               />
 
               <PresetBar

@@ -269,7 +269,10 @@ export default function ReaderView({
 
   return (
     <div className="space-y-6">
-      <article className="card-elevated rounded-3xl p-5 sm:p-8 space-y-6">
+     <article
+  className="card-elevated rounded-[28px] border p-5 sm:p-8 space-y-6 shadow-[0_14px_40px_rgba(37,99,235,0.08)]"
+  style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-soft)' }}
+>
         <header
           className="space-y-4 pb-5 border-b"
           style={{ borderColor: 'var(--border-soft)' }}
@@ -312,7 +315,10 @@ export default function ReaderView({
           >
             <div
               className="h-full rounded-full transition-all duration-300"
-              style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent)' }}
+             style={{
+  width: `${progressPct}%`,
+  background: 'linear-gradient(90deg, #2563eb, #0d9488, #f59e0b)',
+}}
             />
           </div>
         </header>
