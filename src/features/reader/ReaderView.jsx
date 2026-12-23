@@ -3,6 +3,7 @@ import {
   BookMarked,
   ChevronLeft,
   ChevronRight,
+  ArrowDownCircle,
   Mic,
   MicOff,
   Play,
@@ -33,20 +34,23 @@ export default function ReaderView({
   lesson,
   profile,
   studentName,
+  classItem,
   onUpdateProfile,
   onProgressChange,
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPlayingAll, setIsPlayingAll] = useState(false);
   const [selectedWord, setSelectedWord] = useState(null);
+  const [readingCompleted, setReadingCompleted] = useState(false);
 
   // Luyện đọc bằng giọng nói
   const [isListening, setIsListening] = useState(false);
   const [practiceResult, setPracticeResult] = useState(null);
   const [micError, setMicError] = useState('');
 
-  // Telemetry
+  // Telemetry & cuộn xuống Quiz
   const startedAtRef = useRef(Date.now());
+  const quizSectionRef = useRef(null);
   const [replaysBySentence, setReplaysBySentence] = useState({});
   const [lookedUpWords, setLookedUpWords] = useState([]);
   const [quizResult, setQuizResult] = useState({ score: 0, total: 0 });
@@ -64,6 +68,7 @@ export default function ReaderView({
     setPracticeResult(null);
     setMicError('');
     setActiveIndex(0);
+    setReadingCompleted(false);
     setSelectedWord(null);
     startedAtRef.current = Date.now();
     setReplaysBySentence({});
@@ -80,8 +85,8 @@ export default function ReaderView({
     setMicError('');
     stopListening();
     setIsListening(false);
-    onProgressChange?.(activeIndex, sentences.length);
-  }, [activeIndex, sentences.length, onProgressChange]);
+    onProgressChange?.(activeIndex, sentences.length, readingCompleted);
+  }, [activeIndex, sentences.length, readingCompleted, onProgressChange]);
 
   const handleSpeakCurrentSentence = useCallback(() => {
     const sentence = sentences[activeIndex];
@@ -119,6 +124,7 @@ export default function ReaderView({
 
   if (!lesson) return null;
 
+  const isLastSentence = sentences.length > 0 && activeIndex === sentences.length - 1;
   const progressPct = sentences.length
     ? Math.round(((activeIndex + 1) / sentences.length) * 100)
     : 0;
@@ -166,6 +172,16 @@ export default function ReaderView({
     });
   };
 
+  // Khi học sinh bấm xong phần đọc ở câu cuối → cuộn xuống Quiz & báo Bạn Cú hướng dẫn
+  const handleDoneReadingGoQuiz = () => {
+    stopSpeech();
+    stopListening();
+    setIsPlayingAll(false);
+    setIsListening(false);
+    setReadingCompleted(true);
+    quizSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const handleOpenWord = (wordObj) => {
     setSelectedWord(wordObj);
     setLookedUpWords((prev) =>
@@ -190,9 +206,11 @@ export default function ReaderView({
 
       await saveReadingSession({
         studentName: studentName || 'Học sinh',
+        classId: classItem?.id || null,
+        className: classItem?.name || 'Chung',
         lessonId: lesson.id,
         lessonTitle: lesson.title,
-        presetId: profile.presetId,
+        presetId: profile.presetId || profile.id || 'standard',
         durationSec,
         replaysBySentence,
         totalReplays: analysis.totalReplays,
@@ -203,6 +221,11 @@ export default function ReaderView({
       });
 
       setAdaptiveResult({ ...analysis, durationSec });
+      speakText(
+        `Chúc mừng ${studentName || 'bé'} đã hoàn thành bài đọc ${lesson.title}! Em giỏi lắm!`,
+        0.92,
+        profile.voice
+      );
     } catch (err) {
       alert('Không lưu được phiên đọc: ' + err.message);
     } finally {
@@ -468,18 +491,28 @@ export default function ReaderView({
               <span>Câu trước</span>
             </button>
 
-            <button
-              type="button"
-              disabled={activeIndex === sentences.length - 1}
-              onClick={() =>
-                setActiveIndex((prev) => Math.min(sentences.length - 1, prev + 1))
-              }
-              className="flex items-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl font-bold text-sm sm:text-base text-white shadow-sm cursor-pointer transition active:scale-[0.98] disabled:opacity-35"
-              style={{ backgroundColor: 'var(--accent)' }}
-            >
-              <span>Câu tiếp theo</span>
-              <ChevronRight className="w-5 h-5" />
-            </button>
+            {isLastSentence ? (
+              <button
+                type="button"
+                onClick={handleDoneReadingGoQuiz}
+                className="flex items-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl font-bold text-sm sm:text-base text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm cursor-pointer transition active:scale-[0.98]"
+              >
+                <span>Đọc xong → Làm câu hỏi</span>
+                <ArrowDownCircle className="w-5 h-5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveIndex((prev) => Math.min(sentences.length - 1, prev + 1))
+                }
+                className="flex items-center gap-2 px-5 sm:px-6 py-3.5 rounded-2xl font-bold text-sm sm:text-base text-white shadow-sm cursor-pointer transition active:scale-[0.98]"
+                style={{ backgroundColor: 'var(--accent)' }}
+              >
+                <span>Câu tiếp theo</span>
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
           </div>
 
           <p className="text-xs text-center" style={{ color: 'var(--text-muted)' }}>
@@ -488,12 +521,14 @@ export default function ReaderView({
         </footer>
       </article>
 
-      <QuizPanel
-        lesson={lesson}
-        speechRate={profile.speechRate}
-        voice={profile.voice}
-        onScoreChange={handleScoreChange}
-      />
+      <div ref={quizSectionRef} className="scroll-mt-24">
+        <QuizPanel
+          lesson={lesson}
+          speechRate={profile.speechRate}
+          voice={profile.voice}
+          onScoreChange={handleScoreChange}
+        />
+      </div>
 
       <section className="card-elevated rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

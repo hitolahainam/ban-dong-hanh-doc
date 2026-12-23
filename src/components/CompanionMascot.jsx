@@ -1,62 +1,154 @@
-import { Star } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Volume2, VolumeX, HelpCircle, Star } from 'lucide-react';
+import * as ttsService from '../services/ttsService';
 
-export default function CompanionMascot({ studentName, currentIndex, totalSentences }) {
-  const ratio = totalSentences > 0 ? (currentIndex + 1) / totalSentences : 0;
-  const stars = ratio >= 1 ? 3 : ratio >= 0.5 ? 2 : 1;
-
-  let message = `Chào ${studentName || 'bé'}! Mình cùng đọc chậm từng câu nhé.`;
-  if (ratio >= 1 && totalSentences > 0) {
-    message = `Tuyệt vời! ${studentName || 'Bé'} đã đọc đến câu cuối cùng rồi!`;
-  } else if (ratio >= 0.5) {
-    message = `Cố lên ${studentName || 'bé'} ơi, mình đã đi được nửa bài rồi đó!`;
+const speak = (text, voice = 'hue-maingoc', speed = 0.95) => {
+  if (typeof ttsService.speakText === 'function') {
+    return ttsService.speakText(text, speed, voice);
   }
+  return Promise.resolve();
+};
+
+const stopAudio = () => {
+  ttsService.stopSpeech?.();
+};
+
+export default function CompanionMascot({
+  studentName = 'bạn nhỏ',
+  currentIndex = 0,
+  totalSentences = 0,
+  completed = false,
+  voice = 'hue-maingoc',
+  speechRate = 1.0,
+}) {
+  const [muted, setMuted] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const hasSpokenCompleteRef = useRef(false);
+
+  // Tính số sao động viên (1 -> 3 sao)
+  const progress =
+    totalSentences > 0 ? (currentIndex + 1) / totalSentences : 0;
+  const stars = completed || progress >= 1 ? 3 : progress >= 0.5 ? 2 : 1;
+
+  // Lời thoại hiển thị trên thẻ (chỉ hiện chữ trong lúc học, không chen tiếng)
+  const getMessage = () => {
+    if (completed) {
+      return `Tuyệt vời quá ${studentName} ơi! Bạn đã đọc xong bài rồi. Hãy kéo xuống dưới trả lời câu hỏi vui và bấm Lưu kết quả nhé!`;
+    }
+    if (totalSentences > 0 && currentIndex === totalSentences - 1) {
+      return `Cố lên ${studentName} ơi, câu cuối cùng rồi! Đọc xong bạn kéo xuống làm câu hỏi nhé.`;
+    }
+    if (progress >= 0.5) {
+      return `${studentName} đọc tốt lắm, đã đi được nửa bài rồi! Mình đọc tiếp chậm rãi nhé.`;
+    }
+    return `Chào ${studentName}! Mình cùng đọc chậm từng câu nhé. Cứ bấm Đọc câu này để nghe mẫu nha!`;
+  };
+
+  const message = getMessage();
+
+  const say = async (text) => {
+    if (muted) return;
+    setIsSpeaking(true);
+    try {
+      await speak(text, voice, speechRate);
+    } catch {
+      // Bỏ qua AbortError khi học sinh bấm thao tác khác
+    } finally {
+      setIsSpeaking(false);
+    }
+  };
+
+  // Reset cờ khi chuyển bài mới
+  useEffect(() => {
+    if (!completed) {
+      hasSpokenCompleteRef.current = false;
+    }
+  }, [completed, totalSentences]);
+
+  // CHỈ tự động cất giọng khi học sinh đã hoàn thành phần đọc
+  useEffect(() => {
+    if (completed && !muted && !hasSpokenCompleteRef.current) {
+      hasSpokenCompleteRef.current = true;
+      say(
+        `Tuyệt vời quá ${studentName} ơi! Bạn đã đọc xong bài rồi. Bây giờ bạn kéo xuống dưới trả lời câu hỏi vui và bấm Lưu kết quả nhé!`
+      );
+    }
+  }, [completed, muted, studentName]);
+
+  const handleGuide = () => {
+    say(
+      `Chào ${studentName}! Để học bài, bạn bấm nút Đọc câu này để nghe mẫu, bấm Em đọc thử để luyện đọc thành tiếng, chạm vào từ màu xanh để xem giải nghĩa, đọc xong thì kéo xuống dưới trả lời câu hỏi nhé!`
+    );
+  };
 
   return (
-    <div className="card-elevated rounded-3xl p-4 space-y-3">
-      <div className="flex items-center gap-3">
-        {/* Linh vật Cú Mèo SVG dịu mắt */}
-        <div
-          className="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0"
-          style={{ backgroundColor: 'var(--accent-soft)' }}
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 64 64" className="w-11 h-11">
-            <circle cx="32" cy="34" r="22" fill="#64748b" />
-            <circle cx="32" cy="39" r="15" fill="#e2e8f0" />
-            <path d="M16 18 L24 22 L18 28 Z" fill="#475569" />
-            <path d="M48 18 L40 22 L46 28 Z" fill="#475569" />
-            <circle cx="24" cy="30" r="7" fill="#ffffff" />
-            <circle cx="40" cy="30" r="7" fill="#ffffff" />
-            <circle cx="24" cy="30" r="3.5" fill="#0f172a" />
-            <circle cx="40" cy="30" r="3.5" fill="#0f172a" />
-            <circle cx="25.2" cy="28.8" r="1.2" fill="#ffffff" />
-            <circle cx="41.2" cy="28.8" r="1.2" fill="#ffffff" />
-            <polygon points="32,34 28,39 36,39" fill="#f59e0b" />
-            <rect x="20" y="45" width="24" height="10" rx="3" fill="#f59e0b" />
-            <line x1="32" y1="45" x2="32" y2="55" stroke="#ffffff" strokeWidth="2" />
-          </svg>
-        </div>
-
-        <div className="min-w-0">
-          <div className="font-extrabold text-sm">Bạn Cú Đồng Hành</div>
-          <div className="flex items-center gap-1 mt-1">
-            {[1, 2, 3].map((n) => (
-              <Star
-                key={n}
-                className="w-4 h-4 transition"
-                fill={n <= stars ? '#f59e0b' : 'transparent'}
-                color={n <= stars ? '#f59e0b' : '#94a3b8'}
-              />
-            ))}
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <div
+            className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-2xl border border-sky-100 ${
+              isSpeaking ? 'animate-bounce' : ''
+            }`}
+          >
+            🦉
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-800">Bạn Cú Đồng Hành</h3>
+            <div className="mt-0.5 flex items-center gap-0.5">
+              {[1, 2, 3].map((n) => (
+                <Star
+                  key={n}
+                  className={`h-3.5 w-3.5 ${
+                    n <= stars
+                      ? 'fill-amber-400 text-amber-400'
+                      : 'text-slate-300'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (!muted) stopAudio();
+            setMuted((prev) => !prev);
+          }}
+          title={muted ? 'Bật tiếng bạn Cú' : 'Tắt tiếng bạn Cú'}
+          className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        >
+          {muted ? (
+            <VolumeX className="h-4 w-4 text-rose-500" />
+          ) : (
+            <Volume2 className="h-4 w-4 text-blue-600" />
+          )}
+        </button>
       </div>
 
-      <div
-        className="p-3 rounded-2xl text-xs sm:text-sm leading-relaxed font-medium"
-        style={{ backgroundColor: 'var(--focus-bg)' }}
-      >
+      <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">
         “{message}”
+      </p>
+
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => say(message)}
+          disabled={muted}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-40 transition"
+        >
+          <Volume2 className="h-3.5 w-3.5" />
+          Nghe Cú nói
+        </button>
+        <button
+          type="button"
+          onClick={handleGuide}
+          disabled={muted}
+          className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition"
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
+          Hướng dẫn
+        </button>
       </div>
     </div>
   );

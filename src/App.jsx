@@ -1,319 +1,502 @@
-import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, GraduationCap, Lock, Maximize2, Minimize2, User } from 'lucide-react';
-import { READING_PRESETS } from './core/presets';
-import { seedSampleLessonsIfEmpty, subscribeLessons } from './services/lessonService';
-import { DEFAULT_VOICE } from './services/ttsService';
-import CompanionMascot from './components/CompanionMascot';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  BookOpen,
+  Maximize2,
+  Minimize2,
+  LogOut,
+  User,
+  GraduationCap,
+  Lock,
+} from 'lucide-react';
+import * as presetsModule from './core/presets';
+import { subscribeClasses } from './services/classService';
+import { subscribeLessons } from './services/lessonService';
+import * as ttsService from './services/ttsService';
+import StudentGate from './components/StudentGate';
 import TeacherPinModal from './components/TeacherPinModal';
-import PresetBar from './features/settings/PresetBar';
+import CompanionMascot from './components/CompanionMascot';
 import ReaderView from './features/reader/ReaderView';
+import PresetBar from './features/settings/PresetBar';
 import TeacherStudio from './features/teacher/TeacherStudio';
 
-const PROFILE_STORAGE_KEY = 'bdh_reading_profile';
-const TEACHER_UNLOCK_KEY = 'bdh_teacher_unlocked';
+const rawPresets =
+  presetsModule.PRESETS ||
+  presetsModule.SUPPORT_PRESETS ||
+  presetsModule.READING_PRESETS ||
+  presetsModule.default ||
+  Object.values(presetsModule).find(
+    (v) => Array.isArray(v) || (v && typeof v === 'object')
+  );
 
-const defaultProfile = {
-  presetId: READING_PRESETS[1].id,
-  theme: READING_PRESETS[1].theme,
-  fontSize: READING_PRESETS[1].fontSize,
-  lineHeight: READING_PRESETS[1].lineHeight,
-  letterSpacing: READING_PRESETS[1].letterSpacing,
-  rulerEnabled: READING_PRESETS[1].rulerEnabled,
-  speechRate: READING_PRESETS[1].speechRate,
-  voice: DEFAULT_VOICE,
+const PRESETS = Array.isArray(rawPresets)
+  ? rawPresets
+  : rawPresets
+  ? Object.values(rawPresets)
+  : [];
+
+const stopSpeaking = () => {
+  ttsService.stopSpeech?.();
+  ttsService.stopSpeaking?.();
+  ttsService.stopAudio?.();
+  ttsService.stop?.();
 };
 
 export default function App() {
-  const [mode, setMode] = useState('student');
-  const [focusMode, setFocusMode] = useState(false);
+  const [mode, setMode] = useState('student'); // 'student' | 'teacher'
+  const [studentSession, setStudentSession] = useState(null);
+  const [teacherUnlocked, setTeacherUnlocked] = useState(false);
   const [showPinModal, setShowPinModal] = useState(false);
-  const [teacherUnlocked, setTeacherUnlocked] = useState(
-    () => sessionStorage.getItem(TEACHER_UNLOCK_KEY) === '1'
-  );
-  const [studentName, setStudentName] = useState('Bé Minh');
+
+  const [classes, setClasses] = useState([]);
   const [lessons, setLessons] = useState([]);
   const [selectedLessonId, setSelectedLessonId] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [progress, setProgress] = useState({ currentIndex: 0, total: 0 });
+
+  const [voice, setVoice] = useState('hue-maingoc');
   const [profile, setProfile] = useState(() => {
-    try {
-      const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
-      return saved ? { ...defaultProfile, ...JSON.parse(saved) } : defaultProfile;
-    } catch {
-      return defaultProfile;
-    }
+    const first = PRESETS[0] || {};
+    const initialPresetId = first.presetId || first.id || 'standard';
+    return {
+      id: initialPresetId,
+      presetId: initialPresetId,
+      theme: 'default',
+      fontSize: 18,
+      lineHeight: 1.8,
+      letterSpacing: 0.02,
+      wordSpacing: 0.08,
+      readingRuler: false,
+      sentenceMode: false,
+      focusSentence: false,
+      speechRate: 1.0,
+      voice: 'hue-maingoc',
+      ...first,
+    };
   });
 
-  useEffect(() => {
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-  }, [profile]);
+  const [focusMode, setFocusMode] = useState(false);
+  const [readingProgress, setReadingProgress] = useState({
+    currentIndex: 0,
+    totalSentences: 0,
+    completed: false,
+  });
 
+  // 1. Lắng nghe danh sách lớp & bài đọc real-time từ Firestore
   useEffect(() => {
-    let unsub = () => {};
-    seedSampleLessonsIfEmpty()
-      .catch(() => {})
-      .finally(() => {
-        unsub = subscribeLessons((data) => {
-          setLessons(data);
-          setSelectedLessonId((prev) => prev || data[0]?.id || null);
-          setLoading(false);
-        });
-      });
-    return () => unsub();
+    const unsubClasses = subscribeClasses(setClasses);
+    const unsubLessons = subscribeLessons(setLessons);
+    return () => {
+      unsubClasses?.();
+      unsubLessons?.();
+    };
   }, []);
 
-  const currentLesson = lessons.find((l) => l.id === selectedLessonId) || lessons[0];
+  // 2. Đồng bộ theme lên thẻ html
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', profile.theme || 'default');
+  }, [profile.theme]);
 
-  const handleSelectPreset = (preset) => {
+  // 3. Nếu giáo viên xóa lớp mà học sinh đang học → tự đẩy về màn hình cổng
+  useEffect(() => {
+    if (!studentSession || classes.length === 0) return;
+    const stillExists = classes.some((c) => c.id === studentSession.classId);
+    if (!stillExists) {
+      stopSpeaking();
+      setStudentSession(null);
+      setFocusMode(false);
+      alert(`Lớp "${studentSession.className}" hiện không còn hoạt động. Em hãy chọn lớp khác nhé.`);
+    }
+  }, [classes, studentSession]);
+
+  // 4. Lọc bài đọc theo lớp của học sinh
+  const visibleLessons = useMemo(() => {
+    if (!studentSession) return lessons;
+    return lessons.filter((l) => !l.classId || l.classId === studentSession.classId);
+  }, [lessons, studentSession]);
+
+  const activeLesson = useMemo(() => {
+    if (visibleLessons.length === 0) return null;
+    return (
+      visibleLessons.find((l) => l.id === selectedLessonId) || visibleLessons[0]
+    );
+  }, [visibleLessons, selectedLessonId]);
+
+  useEffect(() => {
+    if (activeLesson) {
+      setReadingProgress({
+        currentIndex: 0,
+        totalSentences: activeLesson.sentences?.length || 0,
+        completed: false,
+      });
+    }
+  }, [activeLesson?.id]);
+
+  // Fix lỗi lặp vô hạn: giữ cố định tham chiếu hàm và chỉ cập nhật khi tiến độ thực sự thay đổi
+  const handleProgressChange = useCallback((arg1, arg2, arg3) => {
+    setReadingProgress((prev) => {
+      const next =
+        arg1 && typeof arg1 === 'object'
+          ? {
+              currentIndex: arg1.currentIndex ?? prev.currentIndex,
+              totalSentences: arg1.totalSentences ?? prev.totalSentences,
+              completed: arg1.completed ?? prev.completed,
+            }
+          : {
+              currentIndex: arg1 ?? prev.currentIndex,
+              totalSentences: arg2 ?? prev.totalSentences,
+              completed: arg3 ?? prev.completed,
+            };
+
+      if (
+        prev.currentIndex === next.currentIndex &&
+        prev.totalSentences === next.totalSentences &&
+        prev.completed === next.completed
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+
+  // Fix lỗi presetId undefined: luôn giữ đồng bộ cả id và presetId
+  const handleUpdateProfile = useCallback((next) => {
+    setProfile((prev) => {
+      const raw = typeof next === 'function' ? next(prev) : { ...prev, ...next };
+      const resolvedId = raw.presetId || raw.id || prev.presetId || 'standard';
+      const updated = { ...raw, id: resolvedId, presetId: resolvedId };
+      if (updated.voice) {
+        setVoice(updated.voice);
+      }
+      return updated;
+    });
+  }, []);
+
+  const handleSelectPreset = useCallback((presetOrId) => {
+    const target =
+      typeof presetOrId === 'string'
+        ? PRESETS.find((p) => p.id === presetOrId || p.presetId === presetOrId)
+        : presetOrId;
+    if (!target) return;
+    const resolvedId = target.presetId || target.id || 'standard';
     setProfile((prev) => ({
       ...prev,
-      presetId: preset.id,
-      theme: preset.theme,
-      fontSize: preset.fontSize,
-      lineHeight: preset.lineHeight,
-      letterSpacing: preset.letterSpacing,
-      rulerEnabled: preset.rulerEnabled,
-      speechRate: preset.speechRate,
+      ...target,
+      id: resolvedId,
+      presetId: resolvedId,
+      voice: target.voice || prev.voice || 'hue-maingoc',
     }));
-  };
-
-  const handleUpdateProfile = (patch) => {
-    setProfile((prev) => ({ ...prev, ...patch }));
-  };
-
-  const handleProgressChange = useCallback((currentIndex, total) => {
-    setProgress({ currentIndex, total });
   }, []);
 
-  const handleOpenTeacherMode = () => {
-    if (teacherUnlocked) {
-      setMode('teacher');
-    } else {
-      setShowPinModal(true);
-    }
+  const handleVoiceChange = useCallback(
+    (v) => {
+      setVoice(v);
+      handleUpdateProfile({ voice: v });
+    },
+    [handleUpdateProfile]
+  );
+
+  // Chỉ cho mở PIN Giáo viên từ màn hình cổng, luôn khóa lại PIN trước khi mở
+  const handleOpenTeacher = () => {
+    if (studentSession) return;
+    stopSpeaking();
+    setTeacherUnlocked(false);
+    setShowPinModal(true);
   };
 
-  const handleUnlockTeacher = () => {
-    sessionStorage.setItem(TEACHER_UNLOCK_KEY, '1');
-    setTeacherUnlocked(true);
+  const handlePinSuccess = () => {
     setShowPinModal(false);
+    setTeacherUnlocked(true);
     setMode('teacher');
   };
 
-  const handleLockTeacher = () => {
-    sessionStorage.removeItem(TEACHER_UNLOCK_KEY);
+  // Thoát chế độ Giáo viên → khóa PIN ngay lập tức
+  const handleExitTeacher = () => {
+    stopSpeaking();
     setTeacherUnlocked(false);
     setMode('student');
   };
 
-  return (
-    <div data-theme={profile.theme} className="reading-surface min-h-screen pb-14">
-      <nav
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
-        style={{
-          backgroundColor: 'color-mix(in srgb, var(--bg-card) 90%, transparent)',
-          borderColor: 'var(--border-soft)',
-        }}
-      >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-sm"
-              style={{ backgroundColor: 'var(--accent)' }}
+  // Học sinh đăng nhập vào lớp
+  const handleEnterStudent = (sessionInfo) => {
+    setStudentSession(sessionInfo);
+    setMode('student');
+    setTeacherUnlocked(false);
+    setShowPinModal(false);
+  };
+
+  // Học sinh thoát lớp về màn hình cổng
+  const handleExitStudent = () => {
+    stopSpeaking();
+    setStudentSession(null);
+    setFocusMode(false);
+  };
+
+  const activeVoice = profile.voice || voice;
+  const activePresetId = profile.presetId || profile.id || 'standard';
+
+  // --- MÀN HÌNH 1: CỔNG ĐĂNG NHẬP HỌC SINH & LỐI VÀO GIÁO VIÊN ---
+  if (mode === 'student' && !studentSession) {
+    return (
+      <>
+        <StudentGate
+          classes={classes}
+          voice={activeVoice}
+          onEnterStudent={handleEnterStudent}
+          onOpenTeacher={handleOpenTeacher}
+        />
+        <TeacherPinModal
+          isOpen={showPinModal}
+          onClose={() => setShowPinModal(false)}
+          onSuccess={handlePinSuccess}
+        />
+      </>
+    );
+  }
+
+  // --- MÀN HÌNH 2: KHU VỰC GIÁO VIÊN ---
+  if (mode === 'teacher' && teacherUnlocked) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900">
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                <GraduationCap className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base font-bold text-slate-900 sm:text-lg">
+                    Bạn Đồng Hành Đọc Cùng Em
+                  </h1>
+                  <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                    Quản lý Giáo viên
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Quản lý lớp học, bài đọc và theo dõi tiến độ học sinh
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleExitTeacher}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
             >
-              <BookOpen className="w-5 h-5" />
+              <Lock className="h-4 w-4 text-slate-500" />
+              Thoát & Khóa PIN
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1440px] p-4 sm:p-6">
+          <TeacherStudio classes={classes} lessons={lessons} />
+        </main>
+      </div>
+    );
+  }
+
+  // --- MÀN HÌNH 3: KHÔNG GIAN HỌC TẬP CỦA HỌC SINH (KHÔNG CÓ NÚT GIÁO VIÊN) ---
+  return (
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-main)] transition-colors duration-200">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+              <BookOpen className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-xl font-extrabold tracking-tight">
+                <h1 className="text-base font-bold text-slate-900 sm:text-lg">
                   Bạn Đồng Hành Đọc Cùng Em
                 </h1>
-                <span
-                  className="hidden md:inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full"
-                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                >
-                  Giáo dục hòa nhập
+                <span className="hidden rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 sm:inline-block">
+                  {studentSession.className}
                 </span>
               </div>
-              <p className="text-xs hidden sm:block" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-xs text-slate-500">
                 Trợ lý đọc và học tập cá nhân hóa cho học sinh Tiểu học
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {mode === 'student' && (
-              <button
-                type="button"
-                onClick={() => setFocusMode((f) => !f)}
-                className="hidden lg:flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition"
-                style={{
-                  backgroundColor: focusMode ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                  borderColor: focusMode ? 'var(--accent)' : 'transparent',
-                  color: focusMode ? 'var(--accent)' : 'var(--text-main)',
-                }}
-              >
-                {focusMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                <span>{focusMode ? 'Hiện 2 cột hỗ trợ' : 'Chế độ Tập trung'}</span>
-              </button>
-            )}
-
-            {mode === 'teacher' && (
-              <button
-                type="button"
-                onClick={handleLockTeacher}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-soft)',
-                }}
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Khóa trang GV</span>
-              </button>
-            )}
-
-            <div
-              className="inline-flex p-1 rounded-2xl gap-1"
-              style={{ backgroundColor: 'var(--bg-subtle)' }}
+            <button
+              type="button"
+              onClick={() => setFocusMode((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${
+                focusMode
+                  ? 'border-blue-600 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => setMode('student')}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer transition"
-                style={{
-                  backgroundColor: mode === 'student' ? 'var(--accent)' : 'transparent',
-                  color: mode === 'student' ? '#ffffff' : 'var(--text-main)',
-                }}
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Học sinh</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleOpenTeacherMode}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer transition"
-                style={{
-                  backgroundColor: mode === 'teacher' ? 'var(--accent)' : 'transparent',
-                  color: mode === 'teacher' ? '#ffffff' : 'var(--text-main)',
-                }}
-              >
-                <GraduationCap className="w-4 h-4" />
-                <span>Giáo viên / Phụ huynh</span>
-              </button>
-            </div>
+              {focusMode ? (
+                <>
+                  <Minimize2 className="h-4 w-4" />
+                  <span className="hidden sm:inline">Thoát Tập trung</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="h-4 w-4" />
+                  <span className="hidden sm:inline">Chế độ Tập trung</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExitStudent}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Thoát lớp</span>
+            </button>
           </div>
         </div>
-      </nav>
+      </header>
 
-      <main className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-6">
-        {mode === 'teacher' ? (
-          <div className="max-w-5xl mx-auto">
-            <TeacherStudio />
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {!focusMode && (
-              <aside className="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
-                <div className="card-elevated rounded-3xl p-4 flex items-center gap-3">
-                  <span
-                    className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0"
-                    style={{ backgroundColor: 'var(--accent)' }}
-                  >
-                    <User className="w-5 h-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="text-[11px] font-bold uppercase"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
+      <main className="mx-auto max-w-[1440px] p-4 sm:p-6">
+        <div
+          className={`grid gap-6 ${
+            focusMode
+              ? 'mx-auto max-w-4xl grid-cols-1'
+              : 'grid-cols-1 lg:grid-cols-12'
+          }`}
+        >
+          {/* Cột trái: Thông tin học sinh & Thư viện bài đọc của lớp */}
+          {!focusMode && (
+            <aside className="space-y-4 lg:col-span-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       Học sinh đang đọc
-                    </div>
-                    <input
-                      type="text"
-                      value={studentName}
-                      onChange={(e) => setStudentName(e.target.value)}
-                      className="bg-transparent font-extrabold text-base w-full focus:outline-none"
-                    />
+                    </p>
+                    <p className="truncate text-base font-bold text-slate-800">
+                      {studentSession.studentName}
+                    </p>
+                    <p className="text-xs font-medium text-blue-600">
+                      {studentSession.className}
+                    </p>
                   </div>
                 </div>
+              </div>
 
-                <div className="card-elevated rounded-3xl p-4 sm:p-5 space-y-3">
-                  <div
-                    className="text-xs font-extrabold uppercase tracking-wider"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    Thư viện bài đọc ({lessons.length})
-                  </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Thư viện bài đọc ({visibleLessons.length})
+                </h2>
+
+                {visibleLessons.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    Lớp hiện chưa có bài đọc nào.
+                  </p>
+                ) : (
                   <div className="space-y-2">
-                    {lessons.map((lesson) => {
-                      const active = lesson.id === currentLesson?.id;
+                    {visibleLessons.map((lesson) => {
+                      const isSelected = activeLesson?.id === lesson.id;
                       return (
                         <button
                           key={lesson.id}
                           type="button"
-                          onClick={() => setSelectedLessonId(lesson.id)}
-                          className="w-full text-left p-3.5 rounded-2xl border-2 transition cursor-pointer active:scale-[0.98]"
-                          style={{
-                            backgroundColor: active ? 'var(--focus-bg)' : 'var(--bg-subtle)',
-                            borderColor: active ? 'var(--accent)' : 'transparent',
+                          onClick={() => {
+                            stopSpeaking();
+                            setSelectedLessonId(lesson.id);
                           }}
+                          className={`w-full rounded-xl border p-3 text-left transition ${
+                            isSelected
+                              ? 'border-blue-500 bg-blue-50/70 shadow-sm'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                          }`}
                         >
-                          <div className="font-bold text-sm leading-snug">{lesson.title}</div>
-                          <div
-                            className="text-xs mt-1 flex items-center justify-between"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            <span>{lesson.grade}</span>
+                          <p className="font-semibold text-slate-800 line-clamp-1">
+                            {lesson.title}
+                          </p>
+                          <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                            <span>Lớp {lesson.grade || 2}</span>
                             <span>{lesson.sentences?.length || 0} câu</span>
                           </div>
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              </aside>
-            )}
+                )}
+              </div>
+            </aside>
+          )}
 
-            <section className={focusMode ? 'lg:col-span-8 lg:col-start-3' : 'lg:col-span-6'}>
-              {loading ? (
-                <div className="card-elevated rounded-3xl p-12 text-center font-semibold">
-                  Đang tải bài đọc...
-                </div>
-              ) : (
-                <ReaderView
-                  lesson={currentLesson}
-                  profile={profile}
-                  studentName={studentName}
-                  onUpdateProfile={handleUpdateProfile}
-                  onProgressChange={handleProgressChange}
-                />
-              )}
-            </section>
-
-            {!focusMode && (
-              <aside className="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
-                <CompanionMascot
-                  studentName={studentName}
-                  currentIndex={progress.currentIndex}
-                  totalSentences={progress.total}
-                />
-                <PresetBar
-                  profile={profile}
-                  onSelectPreset={handleSelectPreset}
-                  onUpdateProfile={handleUpdateProfile}
-                />
-              </aside>
+          {/* Cột giữa: Không gian đọc chính */}
+          <section className={focusMode ? 'col-span-1' : 'lg:col-span-6'}>
+            {activeLesson ? (
+              <ReaderView
+  key={`${studentSession.classId}-${activeLesson.id}`}
+  lesson={activeLesson}
+  profile={profile}
+  preset={profile}
+  presetId={activePresetId}
+  settings={profile}
+  voice={activeVoice}
+  onChangeProfile={handleUpdateProfile}
+  onUpdateProfile={handleUpdateProfile}
+  studentName={studentSession.studentName}
+  classItem={{
+    id: studentSession.classId,
+    name: studentSession.className,
+    code: studentSession.classCode,
+  }}
+  activeClass={{
+    id: studentSession.classId,
+    name: studentSession.className,
+    code: studentSession.classCode,
+  }}
+  studentClass={{
+    id: studentSession.classId,
+    name: studentSession.className,
+    classId: studentSession.classId,
+    className: studentSession.className,
+  }}
+  classId={studentSession.classId}
+  className={studentSession.className}
+  onProgressChange={handleProgressChange}
+/>
+            ) : (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500 shadow-sm">
+                Đang tải bài đọc...
+              </div>
             )}
-          </div>
-        )}
+          </section>
+
+          {/* Cột phải: Linh vật Cú đồng hành & Hồ sơ hỗ trợ 1 chạm */}
+          {!focusMode && (
+            <aside className="space-y-4 lg:col-span-3">
+              <CompanionMascot
+                studentName={studentSession.studentName}
+                currentIndex={readingProgress.currentIndex}
+                currentSentenceIndex={readingProgress.currentIndex}
+                totalSentences={readingProgress.totalSentences}
+                completed={readingProgress.completed}
+                isCompleted={readingProgress.completed}
+                voice={activeVoice}
+                speechRate={profile.speechRate || 1.0}
+              />
+
+              <PresetBar
+                profile={profile}
+                activePresetId={activePresetId}
+                settings={profile}
+                voice={activeVoice}
+                onSelectPreset={handleSelectPreset}
+                onChange={handleUpdateProfile}
+                onChangeProfile={handleUpdateProfile}
+                onUpdateProfile={handleUpdateProfile}
+                onUpdateSettings={handleUpdateProfile}
+                onVoiceChange={handleVoiceChange}
+              />
+            </aside>
+          )}
+        </div>
       </main>
-
-      <TeacherPinModal
-        open={showPinModal}
-        onSuccess={handleUnlockTeacher}
-        onClose={() => setShowPinModal(false)}
-      />
     </div>
   );
 }

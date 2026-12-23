@@ -1,13 +1,28 @@
-import { useState } from 'react';
-import { Lock, ShieldCheck, X } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Lock, X, ShieldCheck } from 'lucide-react';
 
-const TEACHER_PIN = '1234';
+const TEACHER_PIN = import.meta.env.VITE_TEACHER_PIN || '1234';
 
-export default function TeacherPinModal({ open, onSuccess, onClose }) {
+export default function TeacherPinModal({ isOpen, onClose, onSuccess }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  const inputRef = useRef(null);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (isOpen) {
+      setPin('');
+      setError('');
+      setTimeout(() => inputRef.current?.focus(), 50);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleChange = (e) => {
+    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
+    setPin(digitsOnly);
+    if (error) setError('');
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -16,85 +31,78 @@ export default function TeacherPinModal({ open, onSuccess, onClose }) {
       setError('');
       onSuccess();
     } else {
-      setError('Mã PIN chưa đúng. Thử lại nhé!');
+      setError('Mã PIN không đúng. Vui lòng thử lại.');
       setPin('');
+      inputRef.current?.focus();
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
-      <div
-        className="w-full max-w-sm rounded-3xl p-6 shadow-2xl border-2 space-y-5"
-        style={{
-          backgroundColor: 'var(--bg-card)',
-          color: 'var(--text-main)',
-          borderColor: 'var(--accent)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+        <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
-            <span
-              className="w-10 h-10 rounded-2xl flex items-center justify-center text-white"
-              style={{ backgroundColor: 'var(--accent)' }}
-            >
-              <Lock className="w-5 h-5" />
-            </span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <Lock className="h-5 w-5" />
+            </div>
             <div>
-              <h3 className="font-extrabold text-lg">Khu vực Giáo viên</h3>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Nhập mã PIN 4 số để mở khóa
-              </p>
+              <h2 className="text-lg font-bold text-slate-800">Khu vực Giáo viên</h2>
+              <p className="text-xs text-slate-500">Nhập mã PIN để truy cập quản lý</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl hover:bg-black/10 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
             aria-label="Đóng"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            autoFocus
-            value={pin}
-            onChange={(e) => {
-              setError('');
-              setPin(e.target.value.replace(/\D/g, ''));
-            }}
-            placeholder="••••"
-            className="w-full text-center text-3xl tracking-[0.6em] font-extrabold py-3.5 rounded-2xl border-2 focus:outline-none"
-            style={{
-              backgroundColor: 'var(--bg-subtle)',
-              borderColor: error ? '#dc2626' : 'var(--accent)',
-            }}
-          />
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              Mã PIN giáo viên
+            </label>
+            <input
+              ref={inputRef}
+              type="text"
+              inputMode="numeric"
+              name="teacher-access-code"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-form-type="other"
+              value={pin}
+              onChange={handleChange}
+              placeholder="••••"
+              style={{ WebkitTextSecurity: 'disc' }}
+              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-2xl tracking-[0.5em] font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            />
+            {error && (
+              <p className="mt-2 text-xs font-medium text-rose-600 text-center">{error}</p>
+            )}
+          </div>
 
-          {error && <p className="text-xs font-bold text-red-600 text-center">{error}</p>}
-
-          <button
-            type="submit"
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-bold text-white cursor-pointer transition active:scale-[0.98]"
-            style={{ backgroundColor: 'var(--accent)' }}
-          >
-            <ShieldCheck className="w-5 h-5" />
-            <span>Mở khóa trang Giáo viên</span>
-          </button>
-
-          <p className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
-            Mã PIN mặc định để demo: <strong>1234</strong>
-          </p>
+          <div className="flex gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={pin.length === 0}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              Mở khóa
+            </button>
+          </div>
         </form>
       </div>
     </div>
