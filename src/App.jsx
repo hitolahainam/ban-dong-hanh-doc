@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, GraduationCap, Maximize2, Minimize2, User } from 'lucide-react';
+import { BookOpen, GraduationCap, Lock, Maximize2, Minimize2, User } from 'lucide-react';
 import { READING_PRESETS } from './core/presets';
 import { seedSampleLessonsIfEmpty, subscribeLessons } from './services/lessonService';
 import { DEFAULT_VOICE } from './services/ttsService';
 import CompanionMascot from './components/CompanionMascot';
+import TeacherPinModal from './components/TeacherPinModal';
 import PresetBar from './features/settings/PresetBar';
 import ReaderView from './features/reader/ReaderView';
 import TeacherStudio from './features/teacher/TeacherStudio';
 
 const PROFILE_STORAGE_KEY = 'bdh_reading_profile';
+const TEACHER_UNLOCK_KEY = 'bdh_teacher_unlocked';
 
 const defaultProfile = {
   presetId: READING_PRESETS[1].id,
@@ -24,6 +26,10 @@ const defaultProfile = {
 export default function App() {
   const [mode, setMode] = useState('student');
   const [focusMode, setFocusMode] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [teacherUnlocked, setTeacherUnlocked] = useState(
+    () => sessionStorage.getItem(TEACHER_UNLOCK_KEY) === '1'
+  );
   const [studentName, setStudentName] = useState('Bé Minh');
   const [lessons, setLessons] = useState([]);
   const [selectedLessonId, setSelectedLessonId] = useState(null);
@@ -79,6 +85,27 @@ export default function App() {
     setProgress({ currentIndex, total });
   }, []);
 
+  const handleOpenTeacherMode = () => {
+    if (teacherUnlocked) {
+      setMode('teacher');
+    } else {
+      setShowPinModal(true);
+    }
+  };
+
+  const handleUnlockTeacher = () => {
+    sessionStorage.setItem(TEACHER_UNLOCK_KEY, '1');
+    setTeacherUnlocked(true);
+    setShowPinModal(false);
+    setMode('teacher');
+  };
+
+  const handleLockTeacher = () => {
+    sessionStorage.removeItem(TEACHER_UNLOCK_KEY);
+    setTeacherUnlocked(false);
+    setMode('student');
+  };
+
   return (
     <div data-theme={profile.theme} className="reading-surface min-h-screen pb-14">
       <nav
@@ -131,6 +158,21 @@ export default function App() {
               </button>
             )}
 
+            {mode === 'teacher' && (
+              <button
+                type="button"
+                onClick={handleLockTeacher}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer transition"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-soft)',
+                }}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Khóa trang GV</span>
+              </button>
+            )}
+
             <div
               className="inline-flex p-1 rounded-2xl gap-1"
               style={{ backgroundColor: 'var(--bg-subtle)' }}
@@ -149,7 +191,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setMode('teacher')}
+                onClick={handleOpenTeacherMode}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer transition"
                 style={{
                   backgroundColor: mode === 'teacher' ? 'var(--accent)' : 'transparent',
@@ -171,7 +213,6 @@ export default function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* CỘT TRÁI: Hồ sơ bé & Thư viện bài đọc */}
             {!focusMode && (
               <aside className="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
                 <div className="card-elevated rounded-3xl p-4 flex items-center gap-3">
@@ -234,7 +275,6 @@ export default function App() {
               </aside>
             )}
 
-            {/* CỘT GIỮA: Màn hình đọc chính */}
             <section className={focusMode ? 'lg:col-span-8 lg:col-start-3' : 'lg:col-span-6'}>
               {loading ? (
                 <div className="card-elevated rounded-3xl p-12 text-center font-semibold">
@@ -251,7 +291,6 @@ export default function App() {
               )}
             </section>
 
-            {/* CỘT PHẢI: Linh vật Đồng Hành & Bảng cá nhân hóa */}
             {!focusMode && (
               <aside className="lg:col-span-3 space-y-5 lg:sticky lg:top-20">
                 <CompanionMascot
@@ -269,6 +308,12 @@ export default function App() {
           </div>
         )}
       </main>
+
+      <TeacherPinModal
+        open={showPinModal}
+        onSuccess={handleUnlockTeacher}
+        onClose={() => setShowPinModal(false)}
+      />
     </div>
   );
 }

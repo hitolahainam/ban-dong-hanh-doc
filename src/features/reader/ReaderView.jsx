@@ -3,6 +3,8 @@ import {
   BookMarked,
   ChevronLeft,
   ChevronRight,
+  Mic,
+  MicOff,
   Play,
   Save,
   Sparkles,
@@ -11,6 +13,12 @@ import {
 } from 'lucide-react';
 import { analyzeReadingSession } from '../../core/adaptiveEngine';
 import { saveReadingSession } from '../../services/sessionService';
+import {
+  evaluateReading,
+  isSpeechRecognitionSupported,
+  startListening,
+  stopListening,
+} from '../../services/speechRecognitionService';
 import { playLessonHybrid, speakText, stopSpeech } from '../../services/ttsService';
 import DictionaryModal from './DictionaryModal';
 import QuizPanel from './QuizPanel';
@@ -32,6 +40,12 @@ export default function ReaderView({
   const [isPlayingAll, setIsPlayingAll] = useState(false);
   const [selectedWord, setSelectedWord] = useState(null);
 
+  // Luyện đọc bằng giọng nói
+  const [isListening, setIsListening] = useState(false);
+  const [practiceResult, setPracticeResult] = useState(null);
+  const [micError, setMicError] = useState('');
+
+  // Telemetry
   const startedAtRef = useRef(Date.now());
   const [replaysBySentence, setReplaysBySentence] = useState({});
   const [lookedUpWords, setLookedUpWords] = useState([]);
@@ -44,23 +58,36 @@ export default function ReaderView({
 
   useEffect(() => {
     stopSpeech();
+    stopListening();
     setIsPlayingAll(false);
+    setIsListening(false);
+    setPracticeResult(null);
+    setMicError('');
     setActiveIndex(0);
     setSelectedWord(null);
     startedAtRef.current = Date.now();
     setReplaysBySentence({});
     setLookedUpWords([]);
     setAdaptiveResult(null);
-    return () => stopSpeech();
+    return () => {
+      stopSpeech();
+      stopListening();
+    };
   }, [lesson?.id]);
 
   useEffect(() => {
+    setPracticeResult(null);
+    setMicError('');
+    stopListening();
+    setIsListening(false);
     onProgressChange?.(activeIndex, sentences.length);
   }, [activeIndex, sentences.length, onProgressChange]);
 
   const handleSpeakCurrentSentence = useCallback(() => {
     const sentence = sentences[activeIndex];
     if (!sentence) return;
+    stopListening();
+    setIsListening(false);
     setIsPlayingAll(false);
     setReplaysBySentence((prev) => ({
       ...prev,
@@ -97,6 +124,8 @@ export default function ReaderView({
     : 0;
 
   const handleTogglePlayAll = () => {
+    stopListening();
+    setIsListening(false);
     if (isPlayingAll) {
       stopSpeech();
       setIsPlayingAll(false);
@@ -110,6 +139,30 @@ export default function ReaderView({
       voice: profile.voice,
       onSentenceChange: (idx) => setActiveIndex(idx),
       onEnd: () => setIsPlayingAll(false),
+    });
+  };
+
+  const handleTogglePracticeMic = () => {
+    if (isListening) {
+      stopListening();
+      setIsListening(false);
+      return;
+    }
+    const targetSentence = sentences[activeIndex]?.text || '';
+    if (!targetSentence) return;
+
+    stopSpeech();
+    setIsPlayingAll(false);
+    setMicError('');
+    setPracticeResult(null);
+    setIsListening(true);
+
+    startListening({
+      onResult: (spokenText) => {
+        setPracticeResult(evaluateReading(targetSentence, spokenText));
+      },
+      onError: (msg) => setMicError(msg),
+      onEnd: () => setIsListening(false),
     });
   };
 
@@ -241,14 +294,15 @@ export default function ReaderView({
           </div>
         </header>
 
+        {/* Thanh điều khiển đọc & Luyện đọc bằng giọng nói */}
         <div
-          className="flex flex-wrap items-center gap-3 p-3.5 rounded-2xl"
+          className="flex flex-wrap items-center gap-2.5 p-3.5 rounded-2xl"
           style={{ backgroundColor: 'var(--bg-subtle)' }}
         >
           <button
             type="button"
             onClick={handleSpeakCurrentSentence}
-            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white shadow-sm cursor-pointer transition active:scale-[0.98]"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm text-white shadow-sm cursor-pointer transition active:scale-[0.98]"
             style={{ backgroundColor: 'var(--accent)' }}
           >
             <Volume2 className="w-4 h-4" />
@@ -258,14 +312,14 @@ export default function ReaderView({
           <button
             type="button"
             onClick={handleTogglePlayAll}
-            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm border-2 cursor-pointer transition active:scale-[0.98]"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm border-2 cursor-pointer transition active:scale-[0.98]"
             style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--accent)' }}
           >
             {isPlayingAll ? (
               <>
                 <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
                 <Square className="w-4 h-4" />
-                <span>Dừng đọc</span>
+                <span>Dừng</span>
               </>
             ) : (
               <>
@@ -274,6 +328,31 @@ export default function ReaderView({
               </>
             )}
           </button>
+
+          {isSpeechRecognitionSupported() && (
+            <button
+              type="button"
+              onClick={handleTogglePracticeMic}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm border-2 cursor-pointer transition active:scale-[0.98]"
+              style={{
+                backgroundColor: isListening ? '#dc2626' : 'var(--bg-card)',
+                color: isListening ? '#ffffff' : 'var(--text-main)',
+                borderColor: isListening ? '#dc2626' : '#16a34a',
+              }}
+            >
+              {isListening ? (
+                <>
+                  <MicOff className="w-4 h-4 animate-pulse" />
+                  <span>Đang nghe bé đọc...</span>
+                </>
+              ) : (
+                <>
+                  <Mic className="w-4 h-4 text-green-600" />
+                  <span>Em đọc thử</span>
+                </>
+              )}
+            </button>
+          )}
 
           <div className="flex items-center gap-1.5 ml-auto">
             <span className="text-xs font-bold mr-1" style={{ color: 'var(--text-muted)' }}>
@@ -290,7 +369,7 @@ export default function ReaderView({
                     key={opt.label}
                     type="button"
                     onClick={() => onUpdateProfile?.({ speechRate: opt.value })}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition"
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition"
                     style={{
                       backgroundColor: active ? 'var(--accent)' : 'transparent',
                       color: active ? '#ffffff' : 'var(--text-main)',
@@ -304,6 +383,47 @@ export default function ReaderView({
           </div>
         </div>
 
+        {/* Kết quả luyện đọc bằng giọng nói */}
+        {micError && (
+          <div className="p-3.5 rounded-2xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-300">
+            {micError}
+          </div>
+        )}
+
+        {practiceResult && (
+          <div
+            className="p-4 rounded-2xl border-2 space-y-2.5"
+            style={{ backgroundColor: 'var(--focus-bg)', borderColor: '#16a34a' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-sm text-green-700">
+                {practiceResult.feedback}
+              </span>
+              <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-green-600 text-white">
+                Đúng {practiceResult.matchedCount}/{practiceResult.totalWords} từ ({practiceResult.accuracyPct}%)
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5 text-sm">
+              {practiceResult.wordResults.map((item, idx) => (
+                <span
+                  key={idx}
+                  className={`px-2 py-0.5 rounded-lg font-bold ${
+                    item.matched
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-amber-100 text-amber-800 underline decoration-dotted'
+                  }`}
+                >
+                  {item.word}
+                </span>
+              ))}
+            </div>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Máy nghe được: “{practiceResult.spokenText}”
+            </p>
+          </div>
+        )}
+
+        {/* Nội dung bài đọc */}
         <div
           className="space-y-3.5 py-2"
           style={{
@@ -332,7 +452,7 @@ export default function ReaderView({
           })}
         </div>
 
-<footer
+        <footer
           className="space-y-3 pt-5 border-t"
           style={{ borderColor: 'var(--border-soft)' }}
         >
