@@ -12,8 +12,12 @@ import {
   AlertTriangle,
   Sparkles,
   KeyRound,
+  FileText,
   Send,
+  
 } from 'lucide-react';
+import LessonPlanImporter from './LessonPlanImporter';
+import StudentAnalyticsChart from './StudentAnalyticsChart';
 import { createClass, deleteClass } from '../../services/classService';
 import { createLesson } from '../../services/lessonService';
 import {
@@ -306,10 +310,11 @@ export default function TeacherStudio({ classes = [], lessons = [] }) {
 
       {/* Thanh chuyển 3 Tab hiện đại */}
       <nav className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs w-fit">
-        {[
+      {[
           { id: 'progress', label: 'Theo dõi tiến độ', icon: BarChart3 },
           { id: 'classes', label: `Quản lý lớp học (${classes.length})`, icon: Users },
           { id: 'composer', label: 'Soạn bài đọc mới', icon: Sparkles },
+          { id: 'ai-plan', label: 'AI Giáo án (.docx)', icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -387,6 +392,7 @@ export default function TeacherStudio({ classes = [], lessons = [] }) {
               );
             })}
           </div>
+          <StudentAnalyticsChart sessions={filteredSessions} />
 
           {/* Bảng kết quả */}
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
@@ -823,6 +829,8 @@ export default function TeacherStudio({ classes = [], lessons = [] }) {
           </div>
         </section>
       )}
+      {/* TAB 4: AI PHÂN TÍCH KẾ HOẠCH BÀI DẠY (.DOCX) */}
+      {activeTab === 'ai-plan' && <LessonPlanImporter classes={classes} />}
     </div>
   );
 }

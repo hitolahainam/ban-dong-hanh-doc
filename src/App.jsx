@@ -3,12 +3,16 @@ import {
   BookOpen,
   Maximize2,
   Minimize2,
+  Calculator,
   LogOut,
   User,
   GraduationCap,
   Lock,
   Sparkles,
 } from 'lucide-react';
+import * as sessionService from './services/sessionService';
+import StructuredLessonWorkspace from './features/lesson/StructuredLessonWorkspace';
+import { DEMO_STRUCTURED_LESSONS } from './features/lesson/demoStructuredLessons';
 import * as presetsModule from './core/presets';
 import { subscribeClasses } from './services/classService';
 import { subscribeLessons } from './services/lessonService';
@@ -50,7 +54,9 @@ export default function App() {
 
   const [classes, setClasses] = useState([]);
   const [lessons, setLessons] = useState([]);
+
   const [selectedLessonId, setSelectedLessonId] = useState(null);
+  const [selectedSubject, setSelectedSubject] = useState('vietnamese'); // 'vietnamese' | 'math'
 
   const [voice, setVoice] = useState('hue-maingoc');
   const [profile, setProfile] = useState(() => {
@@ -106,9 +112,16 @@ export default function App() {
   }, [classes, studentSession]);
 
   const visibleLessons = useMemo(() => {
-    if (!studentSession) return lessons;
-    return lessons.filter((l) => !l.classId || l.classId === studentSession.classId);
-  }, [lessons, studentSession]);
+    const merged = [...DEMO_STRUCTURED_LESSONS, ...lessons];
+    const byClass = !studentSession
+      ? merged
+      : merged.filter((l) => !l.classId || l.classId === studentSession.classId);
+
+    return byClass.filter((l) => {
+      const lessonSubject = l.subject || 'vietnamese';
+      return lessonSubject === selectedSubject;
+    });
+  }, [lessons, studentSession, selectedSubject]);
 
   const activeLesson = useMemo(() => {
     if (visibleLessons.length === 0) return null;
@@ -214,12 +227,54 @@ export default function App() {
     setTeacherUnlocked(false);
     setShowPinModal(false);
   };
-
-  const handleExitStudent = () => {
+const handleExitStudent = () => {
     stopSpeaking();
     setStudentSession(null);
     setFocusMode(false);
   };
+const handleStructuredComplete = useCallback(
+    async (summary) => {
+      if (!studentSession) return false;
+
+      const accuracy = summary.quizTotal
+        ? Math.round((summary.quizScore / summary.quizTotal) * 100)
+        : 100;
+      const autoSuggestions = [];
+      if (summary.subject === 'math') {
+        if (accuracy < 60) {
+          autoSuggestions.push('Môn Toán: nên bật lại minh họa từng bước và kèm thêm phần đặt tính.');
+        } else {
+          autoSuggestions.push('Môn Toán: nắm tốt các bước giải trực quan.');
+        }
+      } else if (accuracy < 60) {
+        autoSuggestions.push('Tiếng Việt: nên giảm tốc độ giọng đọc AI và cho em nghe lại từng dòng.');
+      } else {
+        autoSuggestions.push('Tiếng Việt: hoàn thành tốt tiến trình 35 phút.');
+      }
+      if ((summary.totalReplays || 0) >= 6) {
+        autoSuggestions.push('Nghe lại nhiều lần — nên duy trì giọng đọc 3 miền hỗ trợ.');
+      }
+
+      await sessionService.saveReadingSession({
+        studentName: studentSession.studentName,
+        classId: studentSession.classId,
+        className: studentSession.className,
+        lessonId: summary.lessonId,
+        lessonTitle: summary.lessonTitle,
+        subject: summary.subject || 'vietnamese',
+        presetId: profile.presetId || profile.id || 'standard',
+        durationSec: summary.durationSec,
+        totalReplays: summary.totalReplays,
+        lookedUpWords: summary.lookedUpWords || [],
+        quizScore: summary.quizScore,
+        quizTotal: summary.quizTotal,
+        suggestions: autoSuggestions,
+      });
+
+      return true;
+    },
+    [studentSession, profile.id, profile.presetId]
+  );
 
   const activeVoice = profile.voice || voice;
   const activePresetId = profile.presetId || profile.id || 'standard';
@@ -441,6 +496,41 @@ export default function App() {
                   borderColor: 'var(--border-soft)',
                 }}
               >
+                {/* Bộ chuyển Môn Tiếng Việt / Môn Toán */}
+                <div className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setSelectedSubject('vietnamese');
+                      setSelectedLessonId(null);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition cursor-pointer ${
+                      selectedSubject === 'vietnamese'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Tiếng Việt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking();
+                      setSelectedSubject('math');
+                      setSelectedLessonId(null);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition cursor-pointer ${
+                      selectedSubject === 'math'
+                        ? 'bg-teal-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Calculator className="h-3.5 w-3.5" />
+                    Môn Toán
+                  </button>
+                </div>
                 <div className="mb-3.5 flex items-center justify-between">
                   <h2
                     className="text-xs font-extrabold uppercase tracking-wider"
@@ -499,19 +589,30 @@ export default function App() {
           {/* Cột giữa: Không gian đọc chính */}
           <section className={focusMode ? 'col-span-1' : 'lg:col-span-6'}>
             {activeLesson ? (
-              <ReaderView
-                key={`${studentSession.classId}-${activeLesson.id}`}
-                lesson={activeLesson}
-                profile={profile}
-                studentName={studentSession.studentName}
-                classItem={{
-                  id: studentSession.classId,
-                  name: studentSession.className,
-                  code: studentSession.classCode,
-                }}
-                onUpdateProfile={handleUpdateProfile}
-                onProgressChange={handleProgressChange}
-              />
+            activeLesson.format === 'structured_lesson' || activeLesson.steps?.length > 0 ? (
+                <StructuredLessonWorkspace
+                  key={`${studentSession.classId}-${activeLesson.id}`}
+                  lesson={activeLesson}
+                  profile={profile}
+                  studentName={studentSession.studentName}
+                  onProgressChange={handleProgressChange}
+                  onLessonComplete={handleStructuredComplete}
+                />
+              ) : (
+                <ReaderView
+                  key={`${studentSession.classId}-${activeLesson.id}`}
+                  lesson={activeLesson}
+                  profile={profile}
+                  studentName={studentSession.studentName}
+                  classItem={{
+                    id: studentSession.classId,
+                    name: studentSession.className,
+                    code: studentSession.classCode,
+                  }}
+                  onUpdateProfile={handleUpdateProfile}
+                  onProgressChange={handleProgressChange}
+                />
+              )
             ) : (
               <div
                 className="rounded-3xl border p-10 text-center shadow-sm"
